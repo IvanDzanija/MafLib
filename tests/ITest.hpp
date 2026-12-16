@@ -78,8 +78,8 @@ class ITest {
   }
 };
 
-#define ASSERT_SAME_TYPE(expr, Type)                                       \
-  static_assert(std::is_same_v<std::remove_cvref_t<decltype(expr)>, Type>, \
+#define ASSERT_SAME_TYPE(expr, Type)                                     \
+  static_assert(std::same_as<std::remove_cvref_t<decltype(expr)>, Type>, \
                 "Type mismatch: " #expr " is not of type " #Type)
 
 }  // namespace maf::test

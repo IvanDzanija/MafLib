@@ -1,7 +1,7 @@
 #ifndef CHOLESKY_H
 #define CHOLESKY_H
 #pragma once
-#include "MafLib/math/linalg/detail/BlasWrappers/LapackRoutines.hpp"
+#include "MafLib/math/linalg/detail/BlasWrappers/LapackCholesky.hpp"
 #include "MafLib/math/linalg/detail/Matrix.hpp"
 
 /**
@@ -30,28 +30,30 @@ namespace detail {
  * Computes L where A = LL^T for Hermitian symmetric positive definite matrix A.
  * Uses blocked algorithm with OpenMP parallelization.
  */
-template <std::floating_point T>
+template <FloatingOrComplex T>
 [[nodiscard]] Matrix<T> _cholesky(const Matrix<T> &matrix) {
-  if (!matrix.is_symmetric()) {
-    throw std::invalid_argument(
-        "Matrix must be symmetric to try Cholesky decomposition!");
-  }
-
   size_t n = matrix.row_count();
   Matrix<T> l(n, n);
 
   for (size_t jj = 0; jj < n; jj += BLOCK_SIZE) {
     const size_t j_end = std::min(jj + BLOCK_SIZE, n);
     for (size_t j = jj; j < j_end; ++j) {
-      T sum = 0;
+      using S = scalar_type_t<T>;
+      S sum = 0;
       auto l_row_j = l.row_span(j);
 
       for (size_t k = 0; k < j; ++k) {
-        sum += l_row_j[k] * l_row_j[k];
+        sum += std::norm(l_row_j[k]);
       }
 
-      T diag_val = matrix.at(j, j) - sum;
-      if (diag_val <= 0) {
+      T diag_t = matrix.at(j, j) - sum;
+      S diag_val;
+      if constexpr (Complex<T>) {
+        diag_val = diag_t.real();
+      } else {
+        diag_val = diag_t;
+      }
+      if (diag_val <= S(0)) {
         throw std::invalid_argument("Matrix is not positive definite!");
       }
       l_row_j[j] = std::sqrt(diag_val);
@@ -61,7 +63,7 @@ template <std::floating_point T>
         auto l_row_i = l.row_span(i);
 
         for (size_t k = 0; k < j; ++k) {
-          sum_i += l_row_i[k] * l_row_j[k];
+          sum_i += l_row_i[k] * util::conj(l_row_j[k]);
         }
         l_row_i[j] = (matrix.at(i, j) - sum_i) / l_row_j[j];
       }
@@ -79,7 +81,7 @@ template <std::floating_point T>
           auto l_row_j = l.row_span(j);
 
           for (size_t k = 0; k < j; ++k) {
-            sum += l_row_i[k] * l_row_j[k];
+            sum += l_row_i[k] * util::conj(l_row_j[k]);
           }
           l_row_i[j] = (matrix.at(i, j) - sum) / l_row_j[j];
         }
@@ -115,7 +117,11 @@ template <std::floating_point T>
  * More information:
  * https://en.wikipedia.org/wiki/Cholesky_decomposition
  *
- * @tparam T The floating point type of the matrix elements (e.g., float,
+ * @tparam ResultType The floating-point type of L. Defaults to
+ * util::float_promote_t<T> (int and smaller promote to float, long and
+ * larger to double, floating types pass through). Pass float or double
+ * explicitly to pin the promotion target.
+ * @tparam T The numeric type of the matrix elements (e.g., int, float,
  * double).
  * @param matrix The const reference to the square, symmetric, positive
  * definite input matrix (A) to decompose.
@@ -129,22 +135,34 @@ template <std::floating_point T>
  */
 template <typename ResultType = void, Numeric T>
 [[nodiscard]] auto cholesky(const Matrix<T> &matrix) {
-  using TargetType =
-      std::conditional_t<std::is_same_v<ResultType, void>,
-                         std::conditional_t<std::is_floating_point_v<T>, T, double>,
-                         ResultType>;
+  using TargetType = std::conditional_t<std::same_as<ResultType, void>,
+                                        util::float_promote_t<T>, ResultType>;
 
-  static_assert(std::is_floating_point_v<TargetType>,
-                "Cholesky result type must be floating point!");
+  static_assert(FloatingOrComplex<TargetType>,
+                "Cholesky result type must be floating point or complex!");
+
+  // Complex matrices must be Hermitian (A == A^H); real ones symmetric.
+  const bool shape_ok =
+      Complex<TargetType> ? matrix.is_hermitian() : matrix.is_symmetric();
+  if (!shape_ok) {
+    throw std::invalid_argument(
+        "Matrix must be symmetric (Hermitian for complex) to try Cholesky "
+        "decomposition!");
+  }
+
+  if (matrix.row_count() == 0 || matrix.column_count() == 0) {
+    throw std::invalid_argument("Matrix dimensions must be greater than zero.");
+  }
 
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<TargetType, float> ||
-                std::is_same_v<TargetType, double>) {
+  if constexpr (std::same_as<TargetType, float> || std::same_as<TargetType, double> ||
+                std::same_as<TargetType, std::complex<float>> ||
+                std::same_as<TargetType, std::complex<double>>) {
     return blas::cholesky_factorize<TargetType>(matrix);
   } else
 #endif
   {
-    if constexpr (std::is_same_v<TargetType, T>) {
+    if constexpr (std::same_as<TargetType, T>) {
       return detail::_cholesky(matrix);
     } else {
       auto converted = matrix.template cast<TargetType>();

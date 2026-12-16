@@ -8,9 +8,41 @@ namespace maf::util {
 //=============================================================================
 // CONCEPTS
 //=============================================================================
-/** @brief Concept for numeric types. */
+/**
+ * @brief Real scalar underlying a numeric type (U for complex<U>, else T).
+ * @details std::abs already has exactly this behaviour: identity for
+ * arithmetic types, underlying value_type for std::complex.
+ */
 template <typename T>
-concept Numeric = std::is_arithmetic_v<T>;
+using scalar_type_t = decltype(std::abs(std::declval<std::remove_cvref_t<T>>()));
+
+/** @brief std::complex types. */
+template <typename T>
+concept Complex = !std::is_arithmetic_v<std::remove_cvref_t<T>> &&
+                  std::same_as<std::remove_cvref_t<T>, std::complex<scalar_type_t<T>>>;
+
+/** @brief Concept for numeric types: arithmetic types and std::complex of them. */
+template <typename T>
+concept Numeric = std::is_arithmetic_v<T> || Complex<T>;
+
+/** @brief Floating-point types and std::complex of floating-point types. */
+template <typename T>
+concept FloatingOrComplex = std::floating_point<std::remove_cvref_t<T>> ||
+                            (Complex<T> && std::floating_point<scalar_type_t<T>>);
+
+/**
+ * @brief Conjugates complex values, identity for real values.
+ * @details std::conj cannot be used directly in generic code: for
+ * arithmetic T it returns complex<T>, changing the type.
+ */
+template <Numeric T>
+[[nodiscard]] constexpr T conj(const T &v) noexcept {
+  if constexpr (Complex<T>) {
+    return std::conj(v);
+  } else {
+    return v;
+  }
+}
 
 #pragma mark enums
 //=============================================================================
@@ -32,7 +64,7 @@ inline static constexpr size_t OMP_CUBIC_LIMIT = 50UL * 50UL;
 /** @brief Block size used in block algorithms. */
 inline static constexpr uint8 BLOCK_SIZE = 16;
 /** @brief Precision for floating point number string conversion. */
-inline static constexpr uint8 FLOAT_PRECISION = 5;
+inline static constexpr uint8 FLOAT_PRECISION = 10;
 
 #pragma mark methods
 //=============================================================================
@@ -50,10 +82,11 @@ inline static constexpr uint8 FLOAT_PRECISION = 5;
 template <Numeric T, Numeric U>
 [[nodiscard]] constexpr bool is_close(
     T v1, U v2,
-    std::common_type_t<T, U> rel_tol =
-        std::numeric_limits<std::common_type_t<T, U>>::epsilon() * 64,
-    std::common_type_t<T, U> abs_tol = 1e-12) {
+    scalar_type_t<std::common_type_t<T, U>> rel_tol =
+        std::numeric_limits<scalar_type_t<std::common_type_t<T, U>>>::epsilon() * 64,
+    scalar_type_t<std::common_type_t<T, U>> abs_tol = 1e-12) {
   using R = std::common_type_t<T, U>;
+  using S = scalar_type_t<R>;
 
   const R a = static_cast<R>(v1);
   const R b = static_cast<R>(v2);
@@ -62,11 +95,18 @@ template <Numeric T, Numeric U>
     return true;
   }
 
-  if (!std::isfinite(a) || !std::isfinite(b)) {
+  auto finite = [](const R &v) {
+    if constexpr (Complex<R>) {
+      return std::isfinite(v.real()) && std::isfinite(v.imag());
+    } else {
+      return std::isfinite(v);
+    }
+  };
+  if (!finite(a) || !finite(b)) {
     return false;
   }
 
-  const R diff = std::abs(a - b);
+  const S diff = std::abs(a - b);
 
   return diff <= std::max(abs_tol, rel_tol * std::max(std::abs(a), std::abs(b)));
 }

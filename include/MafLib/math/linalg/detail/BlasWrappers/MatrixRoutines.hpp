@@ -12,7 +12,6 @@
  * perform no type conversions. Identical counterparts are provided by
  * maf::math::acc (Accelerate, Apple) and maf::math::oblas (OpenBLAS, Linux).
  */
-
 #if defined(__APPLE__) && defined(ACCELERATE_AVAILABLE)
 namespace maf::math::acc {
 
@@ -37,6 +36,28 @@ inline void dgemm(size_t m, size_t n, size_t k, const double *a, const double *b
               static_cast<int>(n), 0.0, c, static_cast<int>(n));
 }
 
+/** @brief C = A * B (row-major complex<float>, alpha = 1, beta = 0). */
+inline void cgemm(size_t m, size_t n, size_t k, const std::complex<float> *a,
+                  const std::complex<float> *b, std::complex<float> *c) {
+  const std::complex<float> alpha{1.0F, 0.0F};
+  const std::complex<float> beta{0.0F, 0.0F};
+  cblas_cgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, static_cast<__LAPACK_int>(m),
+              static_cast<__LAPACK_int>(n), static_cast<__LAPACK_int>(k), &alpha, a,
+              static_cast<__LAPACK_int>(k), b, static_cast<__LAPACK_int>(n), &beta, c,
+              static_cast<__LAPACK_int>(n));
+}
+
+/** @brief C = A * B (row-major complex<double>, alpha = 1, beta = 0). */
+inline void zgemm(size_t m, size_t n, size_t k, const std::complex<double> *a,
+                  const std::complex<double> *b, std::complex<double> *c) {
+  const std::complex<double> alpha{1.0, 0.0};
+  const std::complex<double> beta{0.0, 0.0};
+  cblas_zgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, static_cast<__LAPACK_int>(m),
+              static_cast<__LAPACK_int>(n), static_cast<__LAPACK_int>(k), &alpha, a,
+              static_cast<__LAPACK_int>(k), b, static_cast<__LAPACK_int>(n), &beta, c,
+              static_cast<__LAPACK_int>(n));
+}
+
 /** @brief Transposes a row-major (rows x cols) matrix into @p transposed.
  *  @param a Pointer to a (rows x cols) row-major matrix.
  *  @param transposed Pointer to a (cols x rows) destination buffer.
@@ -49,7 +70,6 @@ inline void smatcopy(const float *a, float *transposed, size_t rows, size_t cols
 inline void dmatcopy(const double *a, double *transposed, size_t rows, size_t cols) {
   vDSP_mtransD(a, 1, transposed, 1, cols, rows);
 }
-
 }  // namespace maf::math::acc
 #elifdef OPENBLAS_AVAILABLE
 namespace maf::math::oblas {
@@ -90,6 +110,26 @@ inline void dmatcopy(const double *a, double *transposed, size_t rows, size_t co
   cblas_domatcopy(CblasRowMajor, CblasTrans, static_cast<int>(rows),
                   static_cast<int>(cols), 1.0, a, static_cast<int>(cols), transposed,
                   static_cast<int>(rows));
+}
+
+/** @brief C = A * B (row-major complex<float>, alpha = 1, beta = 0). */
+inline void cgemm(size_t m, size_t n, size_t k, const std::complex<float> *a,
+                  const std::complex<float> *b, std::complex<float> *c) {
+  const std::complex<float> alpha{1.0F, 0.0F};
+  const std::complex<float> beta{0.0F, 0.0F};
+  cblas_cgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, static_cast<int>(m),
+              static_cast<int>(n), static_cast<int>(k), &alpha, a, static_cast<int>(k),
+              b, static_cast<int>(n), &beta, c, static_cast<int>(n));
+}
+
+/** @brief C = A * B (row-major complex<double>, alpha = 1, beta = 0). */
+inline void zgemm(size_t m, size_t n, size_t k, const std::complex<double> *a,
+                  const std::complex<double> *b, std::complex<double> *c) {
+  const std::complex<double> alpha{1.0, 0.0};
+  const std::complex<double> beta{0.0, 0.0};
+  cblas_zgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, static_cast<int>(m),
+              static_cast<int>(n), static_cast<int>(k), &alpha, a, static_cast<int>(k),
+              b, static_cast<int>(n), &beta, c, static_cast<int>(n));
 }
 
 }  // namespace maf::math::oblas

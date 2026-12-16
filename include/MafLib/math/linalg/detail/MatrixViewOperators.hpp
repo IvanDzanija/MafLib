@@ -37,14 +37,14 @@ auto operator*(const T &a, const V &x) {
   using V_type = V::value_type;
 
   MatrixView<T_type> a_view;
-  if constexpr (std::is_same_v<T, MatrixView<T_type>>) {
+  if constexpr (std::same_as<T, MatrixView<T_type>>) {
     a_view = a;
   } else {
     a_view = a.view(0, 0, a.row_count(), a.column_count());
   }
 
   // GEMV does the conversion of types internally(naively)
-  if constexpr (std::is_same_v<V, VectorView<V_type>>) {
+  if constexpr (std::same_as<V, VectorView<V_type>>) {
     return kernels::gemv(kernels::OP::NOTRANS, a_view, x);
   } else {
     return kernels::gemv(kernels::OP::NOTRANS, a_view, x.view(0, x.size()));

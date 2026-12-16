@@ -8,7 +8,7 @@
 #include "MafLib/math/linalg/detail/VectorView.hpp"
 
 namespace maf::math::kernels {
-enum class OP : uint8 { NOTRANS, TRANS };
+enum class OP : uint8 { NOTRANS, TRANS, CONJTRANS };
 
 namespace detail {
 template <Numeric T, Numeric U, Numeric R = std::common_type_t<T, U>>
@@ -16,6 +16,9 @@ void no_trans_gemv(const MatrixView<T> &A, const VectorView<U> &x, Vector<R> &y)
 
 template <Numeric T, Numeric U, Numeric R = std::common_type_t<T, U>>
 void trans_gemv(const VectorView<T> &x, const MatrixView<U> &A, Vector<R> &y);
+
+template <Numeric T, Numeric U, Numeric R = std::common_type_t<T, U>>
+void conj_trans_gemv(const VectorView<T> &x, const MatrixView<U> &A, Vector<R> &y);
 }  // namespace detail
 
 /** @brief General matrix-vector multiplication (GEMV).
@@ -42,8 +45,8 @@ auto gemv(OP trans, const MatrixView<T> &A, const VectorView<U> &x) {
               (trans == OP::NOTRANS) ? Orientation::COLUMN : Orientation::ROW);
 
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<T_value_type, float> &&
-                std::is_same_v<U_value_type, float>) {
+  if constexpr (std::same_as<T_value_type, float> &&
+                std::same_as<U_value_type, float>) {
     if (trans == OP::NOTRANS) {
       blas::sgemvm(A.row_count(), A.column_count(), A.data(), x.data(),
                    x.get_increment(), y.data(), A.get_stride());
@@ -52,8 +55,8 @@ auto gemv(OP trans, const MatrixView<T> &A, const VectorView<U> &x) {
                    x.get_increment(), y.data(), A.get_stride());
     }
     return y;
-  } else if constexpr (std::is_same_v<T_value_type, double> &&
-                       std::is_same_v<U_value_type, double>) {
+  } else if constexpr (std::same_as<T_value_type, double> &&
+                       std::same_as<U_value_type, double>) {
     if (trans == OP::NOTRANS) {
       blas::dgemvm(A.row_count(), A.column_count(), A.data(), x.data(),
                    x.get_increment(), y.data(), A.get_stride());
@@ -62,12 +65,39 @@ auto gemv(OP trans, const MatrixView<T> &A, const VectorView<U> &x) {
                    x.get_increment(), y.data(), A.get_stride());
     }
     return y;
+  } else if constexpr (std::same_as<T_value_type, std::complex<float>> &&
+                       std::same_as<U_value_type, std::complex<float>>) {
+    if (trans == OP::NOTRANS) {
+      blas::cgemvm(A.row_count(), A.column_count(), A.data(), x.data(),
+                   x.get_increment(), y.data(), A.get_stride());
+    } else if (trans == OP::CONJTRANS) {
+      blas::cgemv_conjtrans(A.row_count(), A.column_count(), A.data(), x.data(),
+                            x.get_increment(), y.data(), A.get_stride());
+    } else {
+      blas::cgevmm(A.row_count(), A.column_count(), A.data(), x.data(),
+                   x.get_increment(), y.data(), A.get_stride());
+    }
+    return y;
+  } else if constexpr (std::same_as<T_value_type, std::complex<double>> &&
+                       std::same_as<U_value_type, std::complex<double>>) {
+    if (trans == OP::NOTRANS) {
+      blas::zgemvm(A.row_count(), A.column_count(), A.data(), x.data(),
+                   x.get_increment(), y.data(), A.get_stride());
+    } else if (trans == OP::CONJTRANS) {
+      blas::zgemv_conjtrans(A.row_count(), A.column_count(), A.data(), x.data(),
+                            x.get_increment(), y.data(), A.get_stride());
+    } else {
+      blas::zgevmm(A.row_count(), A.column_count(), A.data(), x.data(),
+                   x.get_increment(), y.data(), A.get_stride());
+    }
+    return y;
   }
 #endif
 
   if (trans == OP::NOTRANS) {
     detail::no_trans_gemv(A, x, y);
-
+  } else if (trans == OP::CONJTRANS) {
+    detail::conj_trans_gemv(x, A, y);
   } else {
     detail::trans_gemv(x, A, y);
   }
@@ -87,24 +117,39 @@ auto gemv(OP trans, const MatrixView<T> &A, const VectorView<U> &x) {
  * @param y The second input vector.
  * @param alpha The scalar multiplier for the rank-1 update (default is 1.0).
  */
-template <Numeric T, Numeric U>
+template <
+    Numeric T, Numeric U,
+    typename Alpha = std::common_type_t<std::remove_cvref_t<T>, std::remove_cvref_t<U>>>
 void ger(MatrixView<T> &A, const VectorView<U> &x, const VectorView<U> &y,
-         double alpha = 1.0) {
+         Alpha alpha = Alpha(1)) {
   using T_value_type = std::remove_cvref_t<T>;
   using U_value_type = std::remove_cvref_t<U>;
   using R = std::common_type_t<T_value_type, U_value_type>;
 
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<T_value_type, float> &&
-                std::is_same_v<U_value_type, float>) {
+  if constexpr (std::same_as<T_value_type, float> &&
+                std::same_as<U_value_type, float>) {
     blas::sger(A.row_count(), A.column_count(), static_cast<float>(alpha), x.data(),
                x.get_increment(), y.data(), y.get_increment(), A.data(),
                A.get_stride());
     return;
-  } else if constexpr (std::is_same_v<T_value_type, double> &&
-                       std::is_same_v<U_value_type, double>) {
-    blas::dger(A.row_count(), A.column_count(), alpha, x.data(), x.get_increment(),
-               y.data(), y.get_increment(), A.data(), A.get_stride());
+  } else if constexpr (std::same_as<T_value_type, double> &&
+                       std::same_as<U_value_type, double>) {
+    blas::dger(A.row_count(), A.column_count(), static_cast<double>(alpha), x.data(),
+               x.get_increment(), y.data(), y.get_increment(), A.data(),
+               A.get_stride());
+    return;
+  } else if constexpr (std::same_as<T_value_type, std::complex<float>> &&
+                       std::same_as<U_value_type, std::complex<float>>) {
+    blas::cgeru(A.row_count(), A.column_count(),
+                static_cast<std::complex<float>>(alpha), x.data(), x.get_increment(),
+                y.data(), y.get_increment(), A.data(), A.get_stride());
+    return;
+  } else if constexpr (std::same_as<T_value_type, std::complex<double>> &&
+                       std::same_as<U_value_type, std::complex<double>>) {
+    blas::zgeru(A.row_count(), A.column_count(),
+                static_cast<std::complex<double>>(alpha), x.data(), x.get_increment(),
+                y.data(), y.get_increment(), A.data(), A.get_stride());
     return;
   }
 #endif
@@ -148,26 +193,64 @@ auto dot(const VectorView<T> &x, const VectorView<U> &y) {
   }
 
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<T_value_type, float> &&
-                std::is_same_v<U_value_type, float>) {
+  if constexpr (std::same_as<T_value_type, float> &&
+                std::same_as<U_value_type, float>) {
     return blas::sdot(n, x.data(), x.get_increment(), y.data(), y.get_increment());
-  } else if constexpr (std::is_same_v<T_value_type, double> &&
-                       std::is_same_v<U_value_type, double>) {
+  } else if constexpr (std::same_as<T_value_type, double> &&
+                       std::same_as<U_value_type, double>) {
     return blas::ddot(n, x.data(), x.get_increment(), y.data(), y.get_increment());
+  } else if constexpr (std::same_as<T_value_type, std::complex<float>> &&
+                       std::same_as<U_value_type, std::complex<float>>) {
+    return blas::cdotc(n, x.data(), x.get_increment(), y.data(), y.get_increment());
+  } else if constexpr (std::same_as<T_value_type, std::complex<double>> &&
+                       std::same_as<U_value_type, std::complex<double>>) {
+    return blas::zdotc(n, x.data(), x.get_increment(), y.data(), y.get_increment());
   }
 #endif
 
+  // Hermitian inner product: conj(x) . y (equals x.y for real types).
   R result(0);
   if (n > OMP_LINEAR_LIMIT) {
 #pragma omp parallel for reduction(+ : result)
     for (size_t i = 0; i < n; ++i) {
-      result += static_cast<R>(x[i]) * static_cast<R>(y[i]);
+      result += util::conj(static_cast<R>(x[i])) * static_cast<R>(y[i]);
     }
   } else {
-#pragma omp simd reduction(+ : result)
     for (size_t i = 0; i < n; ++i) {
-      result += static_cast<R>(x[i]) * static_cast<R>(y[i]);
+      result += util::conj(static_cast<R>(x[i])) * static_cast<R>(y[i]);
     }
+  }
+  return result;
+}
+
+/** @brief Bilinear dot sum(x_i * y_i) with NO conjugation (matrix product). */
+template <Numeric T, Numeric U>
+auto bilinear_dot(const VectorView<T> &x, const VectorView<U> &y) {
+  using T_value_type = std::remove_cvref_t<T>;
+  using U_value_type = std::remove_cvref_t<U>;
+  using R = std::common_type_t<T_value_type, U_value_type>;
+  size_t n = x.size();
+  if (n != y.size()) {
+    throw std::invalid_argument("Vectors must be of same size for dot product!");
+  }
+#ifdef BLAS_AVAILABLE
+  if constexpr (std::same_as<T_value_type, float> &&
+                std::same_as<U_value_type, float>) {
+    return blas::sdot(n, x.data(), x.get_increment(), y.data(), y.get_increment());
+  } else if constexpr (std::same_as<T_value_type, double> &&
+                       std::same_as<U_value_type, double>) {
+    return blas::ddot(n, x.data(), x.get_increment(), y.data(), y.get_increment());
+  } else if constexpr (std::same_as<T_value_type, std::complex<float>> &&
+                       std::same_as<U_value_type, std::complex<float>>) {
+    return blas::cdotu(n, x.data(), x.get_increment(), y.data(), y.get_increment());
+  } else if constexpr (std::same_as<T_value_type, std::complex<double>> &&
+                       std::same_as<U_value_type, std::complex<double>>) {
+    return blas::zdotu(n, x.data(), x.get_increment(), y.data(), y.get_increment());
+  }
+#endif
+  R result(0);
+  for (size_t i = 0; i < n; ++i) {
+    result += static_cast<R>(x[i]) * static_cast<R>(y[i]);
   }
   return result;
 }
@@ -231,6 +314,18 @@ void no_trans_gemv(const MatrixView<T> &A, const VectorView<U> &x, Vector<R> &y)
       }
       y[i] = sum;
     }
+  }
+}
+
+template <Numeric T, Numeric U, Numeric R>
+void conj_trans_gemv(const VectorView<T> &x, const MatrixView<U> &A, Vector<R> &y) {
+  // y = A^H * x  (conjugate transpose; equals trans_gemv for real types)
+  for (size_t j = 0; j < A.column_count(); ++j) {
+    R sum = 0;
+    for (size_t i = 0; i < A.row_count(); ++i) {
+      sum += util::conj(static_cast<R>(A[i][j])) * static_cast<R>(x[i]);
+    }
+    y[j] = sum;
   }
 }
 

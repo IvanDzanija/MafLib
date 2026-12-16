@@ -36,13 +36,13 @@ auto operator*(V &x, T &a) {
   using T_type = T::value_type;
   using V_type = V::value_type;
 
-  if constexpr (std::is_same_v<V, VectorView<V_type>> &&
-                std::is_same_v<T, MatrixView<T_type>>) {
+  if constexpr (std::same_as<V, VectorView<V_type>> &&
+                std::same_as<T, MatrixView<T_type>>) {
     return kernels::gemv(kernels::OP::TRANS, a, x);
-  } else if constexpr (std::is_same_v<V, VectorView<V_type>>) {
+  } else if constexpr (std::same_as<V, VectorView<V_type>>) {
     return kernels::gemv(kernels::OP::TRANS,
                          a.view(0, 0, a.row_count(), a.column_count()), x);
-  } else if constexpr (std::is_same_v<T, MatrixView<T_type>>) {
+  } else if constexpr (std::same_as<T, MatrixView<T_type>>) {
     return kernels::gemv(kernels::OP::TRANS, a, x.view(0, x.size()));
   } else {
     return kernels::gemv(kernels::OP::TRANS,
@@ -80,15 +80,15 @@ auto operator*(const V &x, const T &y) {
         "orientations.");
   }
 
-  if constexpr (std::is_same_v<V, VectorView<V_type>> &&
-                std::is_same_v<T, VectorView<T_type>>) {
-    return kernels::dot(x, y);
-  } else if constexpr (std::is_same_v<V, VectorView<V_type>>) {
-    return kernels::dot(x, y.view(0, y.size()));
-  } else if constexpr (std::is_same_v<T, VectorView<T_type>>) {
-    return kernels::dot(x.view(0, x.size()), y);
+  if constexpr (std::same_as<V, VectorView<V_type>> &&
+                std::same_as<T, VectorView<T_type>>) {
+    return kernels::bilinear_dot(x, y);
+  } else if constexpr (std::same_as<V, VectorView<V_type>>) {
+    return kernels::bilinear_dot(x, y.view(0, y.size()));
+  } else if constexpr (std::same_as<T, VectorView<T_type>>) {
+    return kernels::bilinear_dot(x.view(0, x.size()), y);
   } else {
-    return kernels::dot(x.view(0, x.size()), y.view(0, y.size()));
+    return kernels::bilinear_dot(x.view(0, x.size()), y.view(0, y.size()));
   }
 }
 
@@ -120,14 +120,13 @@ auto outer_product(const V &x, const T &y) {
 
   switch (x.orientation()) {
     case Orientation::COLUMN: {
-      if (std::is_same_v<V, VectorView<V_type>> &&
-          std::is_same_v<T, VectorView<T_type>>) {
+      if (std::same_as<V, VectorView<V_type>> && std::same_as<T, VectorView<T_type>>) {
         return kernels::outer(x, y);
       }
-      if (std::is_same_v<V, VectorView<V_type>>) {
+      if (std::same_as<V, VectorView<V_type>>) {
         return kernels::outer(x, y.view(0, y.size()));
       }
-      if (std::is_same_v<T, VectorView<T_type>>) {
+      if (std::same_as<T, VectorView<T_type>>) {
         return kernels::outer(x.view(0, x.size()), y);
       }
       return kernels::outer(x.view(0, x.size()), y.view(0, y.size()));
@@ -141,17 +140,17 @@ auto outer_product(const V &x, const T &y) {
       }
       std::cout << "This results in a 1x1 matrix. Consider using vector dot "
                    "product.\n";
-      if (std::is_same_v<V, VectorView<V_type>> &&
-          std::is_same_v<T, VectorView<T_type>>) {
-        return Matrix<R>(1, 1, {kernels::dot(x, y)});
+      if (std::same_as<V, VectorView<V_type>> && std::same_as<T, VectorView<T_type>>) {
+        return Matrix<R>(1, 1, {kernels::bilinear_dot(x, y)});
       }
-      if (std::is_same_v<V, VectorView<V_type>>) {
-        return Matrix<R>(1, 1, {kernels::dot(x, y.view(0, y.size()))});
+      if (std::same_as<V, VectorView<V_type>>) {
+        return Matrix<R>(1, 1, {kernels::bilinear_dot(x, y.view(0, y.size()))});
       }
-      if (std::is_same_v<T, VectorView<T_type>>) {
-        return Matrix<R>(1, 1, {kernels::dot(x.view(0, x.size()), y)});
+      if (std::same_as<T, VectorView<T_type>>) {
+        return Matrix<R>(1, 1, {kernels::bilinear_dot(x.view(0, x.size()), y)});
       }
-      return Matrix<R>(1, 1, {kernels::dot(x.view(0, x.size()), y.view(0, y.size()))});
+      return Matrix<R>(
+          1, 1, {kernels::bilinear_dot(x.view(0, x.size()), y.view(0, y.size()))});
   }
 }
 
