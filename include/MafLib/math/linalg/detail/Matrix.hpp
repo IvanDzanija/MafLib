@@ -209,7 +209,7 @@ class Matrix {
    */
   template <Numeric U>
   Matrix &operator=(const Matrix<U> &other) {
-    if constexpr (std::is_same_v<T, U>) {
+    if constexpr (std::same_as<T, U>) {
       if (this == &other) {
         return *this;
       }
@@ -228,7 +228,7 @@ class Matrix {
   template <Numeric U>
   explicit Matrix(Matrix<U> &&other)
       : _rows(other.row_count()), _cols(other.column_count()) {
-    if constexpr (std::is_same_v<T, U>) {
+    if constexpr (std::same_as<T, U>) {
       // Same types have private access
       _data = std::move(other._data);
     } else {
@@ -242,7 +242,7 @@ class Matrix {
    */
   template <Numeric U>
   Matrix &operator=(Matrix<U> &&other) {
-    if constexpr (std::is_same_v<T, U>) {
+    if constexpr (std::same_as<T, U>) {
       if (this == &other) {
         return *this;
       }
@@ -417,7 +417,7 @@ class Matrix {
     }
     for (size_t i = 0; i < _rows; ++i) {
       for (size_t j = i; j < _cols; ++j) {
-        if (!is_close(at(i, j), conj_if_complex(at(j, i)))) {
+        if (!is_close(at(i, j), util::conj(at(j, i)))) {
           return false;
         }
       }
@@ -562,7 +562,7 @@ class Matrix {
    */
   void transpose() {
 #ifdef BLAS_AVAILABLE
-    if constexpr (std::is_same_v<T, float> || std::is_same_v<T, double>) {
+    if constexpr (std::same_as<T, float> || std::same_as<T, double>) {
       Matrix<T> temp = this->transposed();
       *this = std::move(temp);
       return;
@@ -599,10 +599,10 @@ class Matrix {
   [[nodiscard]] Matrix<T> transposed() const {
     Matrix<T> result(_cols, _rows);
 #ifdef BLAS_AVAILABLE
-    if constexpr (std::is_same_v<T, float>) {
+    if constexpr (std::same_as<T, float>) {
       blas::smatcopy(_data.data(), result.data(), _rows, _cols);
       return result;
-    } else if constexpr (std::is_same_v<T, double>) {
+    } else if constexpr (std::same_as<T, double>) {
       blas::dmatcopy(_data.data(), result.data(), _rows, _cols);
       return result;
     }
@@ -627,8 +627,7 @@ class Matrix {
   /** @brief Creates a new matrix with every element conjugated. */
   [[nodiscard]] Matrix<T> conjugated() const {
     Matrix<T> result(_rows, _cols);
-    omp_loop(_data.size(),
-             [&](size_t i) { result.data()[i] = conj_if_complex(_data[i]); });
+    omp_loop(_data.size(), [&](size_t i) { result.data()[i] = util::conj(_data[i]); });
     return result;
   }
 
@@ -654,7 +653,7 @@ class Matrix {
         det *= chol_res.at(i, i);
       }
       // det(A) = det(L) * det(L^H) = det(L) * conj(det(L)) (real for Hermitian PD).
-      return det * conj_if_complex(det);
+      return det * util::conj(det);
     } else {
       // res = det(U) * det(P), det(L) = 1
       auto plu_res = plu(*this);
@@ -878,22 +877,22 @@ class Matrix {
     R *c_data = result.data();
 
 #ifdef BLAS_AVAILABLE
-    if constexpr (std::is_same_v<R, float>) {
+    if constexpr (std::same_as<R, float>) {
       std::vector<float> a_converted;
       std::vector<float> b_converted;
       blas::sgemm(a_rows, b_cols, a_cols, util::to_pointer(a_converted, _data),
                   util::to_pointer(b_converted, other.data_vector()), c_data);
-    } else if constexpr (std::is_same_v<R, double>) {
+    } else if constexpr (std::same_as<R, double>) {
       std::vector<double> a_converted;
       std::vector<double> b_converted;
       blas::dgemm(a_rows, b_cols, a_cols, util::to_pointer(a_converted, _data),
                   util::to_pointer(b_converted, other.data_vector()), c_data);
-    } else if constexpr (std::is_same_v<R, std::complex<float>>) {
+    } else if constexpr (std::same_as<R, std::complex<float>>) {
       std::vector<std::complex<float>> a_converted;
       std::vector<std::complex<float>> b_converted;
       blas::cgemm(a_rows, b_cols, a_cols, util::to_pointer(a_converted, _data),
                   util::to_pointer(b_converted, other.data_vector()), c_data);
-    } else if constexpr (std::is_same_v<R, std::complex<double>>) {
+    } else if constexpr (std::same_as<R, std::complex<double>>) {
       std::vector<std::complex<double>> a_converted;
       std::vector<std::complex<double>> b_converted;
       blas::zgemm(a_rows, b_cols, a_cols, util::to_pointer(a_converted, _data),
@@ -967,7 +966,7 @@ class Matrix {
 
     // Uses the BLAS gemv routines where available.
 #ifdef BLAS_AVAILABLE
-    if constexpr (std::is_same_v<R, float>) {
+    if constexpr (std::same_as<R, float>) {
       std::vector<float> a_converted;
       std::vector<float> v_converted;
       const float *a_ptr = util::to_pointer(a_converted, _data);
@@ -975,7 +974,7 @@ class Matrix {
       Vector<float> result(_rows, Orientation::COLUMN);
       blas::sgemvm(_rows, _cols, a_ptr, v_ptr, 1, result.data(), _cols);
       return result;
-    } else if constexpr (std::is_same_v<R, double>) {
+    } else if constexpr (std::same_as<R, double>) {
       std::vector<double> a_converted;
       std::vector<double> v_converted;
       const double *a_ptr = util::to_pointer(a_converted, _data);
@@ -983,7 +982,7 @@ class Matrix {
       Vector<double> result(_rows, Orientation::COLUMN);
       blas::dgemvm(_rows, _cols, a_ptr, v_ptr, 1, result.data(), _cols);
       return result;
-    } else if constexpr (std::is_same_v<R, std::complex<float>>) {
+    } else if constexpr (std::same_as<R, std::complex<float>>) {
       std::vector<std::complex<float>> a_converted;
       std::vector<std::complex<float>> v_converted;
       const auto *a_ptr = util::to_pointer(a_converted, _data);
@@ -991,7 +990,7 @@ class Matrix {
       Vector<std::complex<float>> result(_rows, Orientation::COLUMN);
       blas::cgemvm(_rows, _cols, a_ptr, v_ptr, 1, result.data(), _cols);
       return result;
-    } else if constexpr (std::is_same_v<R, std::complex<double>>) {
+    } else if constexpr (std::same_as<R, std::complex<double>>) {
       std::vector<std::complex<double>> a_converted;
       std::vector<std::complex<double>> v_converted;
       const auto *a_ptr = util::to_pointer(a_converted, _data);

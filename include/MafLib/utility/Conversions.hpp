@@ -31,7 +31,7 @@ using double_promote_t = std::conditional_t<FloatingOrComplex<T>, T, double>;
 template <typename To, typename From>
 [[nodiscard]] static constexpr std::vector<To> convert_if_needed(
     const std::vector<From> &src) {
-  if constexpr (std::is_same_v<To, From>) {
+  if constexpr (std::same_as<To, From>) {
     return src;
   } else {
     std::vector<To> dst;
@@ -61,7 +61,7 @@ template <typename To, typename From>
 template <typename To, typename From>
 [[nodiscard]] static constexpr const To *to_pointer(std::vector<To> &buf,
                                                     const std::vector<From> &src) {
-  if constexpr (std::is_same_v<To, From>) {
+  if constexpr (std::same_as<To, From>) {
     return src.data();
   } else {
     buf = util::convert_if_needed<To>(src);

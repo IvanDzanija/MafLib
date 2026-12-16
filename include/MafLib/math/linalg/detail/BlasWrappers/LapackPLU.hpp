@@ -38,11 +38,11 @@ template <typename DataType, Numeric T>
   auto nn = static_cast<__LAPACK_int>(n);
   std::vector<__LAPACK_int> ipiv(n);
   __LAPACK_int info = 0;
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     sgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
   } else {
     dgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
@@ -111,11 +111,11 @@ template <typename DataType, Numeric T>
   auto nn = static_cast<int>(n);
   std::vector<int> ipiv(n);
   int info = 0;
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     sgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
   } else {
     dgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);

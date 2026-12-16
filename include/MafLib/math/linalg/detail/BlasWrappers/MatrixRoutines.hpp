@@ -12,7 +12,6 @@
  * perform no type conversions. Identical counterparts are provided by
  * maf::math::acc (Accelerate, Apple) and maf::math::oblas (OpenBLAS, Linux).
  */
-
 #if defined(__APPLE__) && defined(ACCELERATE_AVAILABLE)
 namespace maf::math::acc {
 
@@ -37,19 +36,6 @@ inline void dgemm(size_t m, size_t n, size_t k, const double *a, const double *b
               static_cast<int>(n), 0.0, c, static_cast<int>(n));
 }
 
-/** @brief Transposes a row-major (rows x cols) matrix into @p transposed.
- *  @param a Pointer to a (rows x cols) row-major matrix.
- *  @param transposed Pointer to a (cols x rows) destination buffer.
- */
-inline void smatcopy(const float *a, float *transposed, size_t rows, size_t cols) {
-  vDSP_mtrans(a, 1, transposed, 1, cols, rows);
-}
-
-/** @brief Transposes a row-major (rows x cols) matrix into @p transposed. */
-inline void dmatcopy(const double *a, double *transposed, size_t rows, size_t cols) {
-  vDSP_mtransD(a, 1, transposed, 1, cols, rows);
-}
-
 /** @brief C = A * B (row-major complex<float>, alpha = 1, beta = 0). */
 inline void cgemm(size_t m, size_t n, size_t k, const std::complex<float> *a,
                   const std::complex<float> *b, std::complex<float> *c) {
@@ -72,6 +58,18 @@ inline void zgemm(size_t m, size_t n, size_t k, const std::complex<double> *a,
               static_cast<__LAPACK_int>(n));
 }
 
+/** @brief Transposes a row-major (rows x cols) matrix into @p transposed.
+ *  @param a Pointer to a (rows x cols) row-major matrix.
+ *  @param transposed Pointer to a (cols x rows) destination buffer.
+ */
+inline void smatcopy(const float *a, float *transposed, size_t rows, size_t cols) {
+  vDSP_mtrans(a, 1, transposed, 1, cols, rows);
+}
+
+/** @brief Transposes a row-major (rows x cols) matrix into @p transposed. */
+inline void dmatcopy(const double *a, double *transposed, size_t rows, size_t cols) {
+  vDSP_mtransD(a, 1, transposed, 1, cols, rows);
+}
 }  // namespace maf::math::acc
 #elifdef OPENBLAS_AVAILABLE
 namespace maf::math::oblas {

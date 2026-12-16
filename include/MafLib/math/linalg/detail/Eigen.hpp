@@ -20,7 +20,7 @@ using EigenResult = std::vector<EigenPair<T>>;
 template <typename ResultType = void, Numeric T>
 [[nodiscard]] auto eigen_decomposition(const Matrix<T> &matrix) {
   using TargetType =
-      std::conditional_t<std::is_same_v<ResultType, void>,
+      std::conditional_t<std::same_as<ResultType, void>,
                          std::conditional_t<FloatingOrComplex<T>, T, double>,
                          ResultType>;
 
@@ -28,10 +28,9 @@ template <typename ResultType = void, Numeric T>
                 "Eigen result type must be floating point or complex!");
 
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<TargetType, float> ||
-                std::is_same_v<TargetType, double> ||
-                std::is_same_v<TargetType, std::complex<float>> ||
-                std::is_same_v<TargetType, std::complex<double>>) {
+  if constexpr (std::same_as<TargetType, float> || std::same_as<TargetType, double> ||
+                std::same_as<TargetType, std::complex<float>> ||
+                std::same_as<TargetType, std::complex<double>>) {
     return blas::eigen_decompose<TargetType>(matrix);
   } else
 #endif

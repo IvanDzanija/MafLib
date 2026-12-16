@@ -205,7 +205,7 @@ template <FloatingOrComplex T>
 
 template <typename ResultType = void, Numeric T>
 [[nodiscard]] auto plu(const Matrix<T> &matrix) {
-  using TargetType = std::conditional_t<std::is_same_v<ResultType, void>,
+  using TargetType = std::conditional_t<std::same_as<ResultType, void>,
                                         util::float_promote_t<T>, ResultType>;
 
   static_assert(FloatingOrComplex<TargetType>,
@@ -220,15 +220,14 @@ template <typename ResultType = void, Numeric T>
   }
 
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<TargetType, float> ||
-                std::is_same_v<TargetType, double> ||
-                std::is_same_v<TargetType, std::complex<float>> ||
-                std::is_same_v<TargetType, std::complex<double>>) {
+  if constexpr (std::same_as<TargetType, float> || std::same_as<TargetType, double> ||
+                std::same_as<TargetType, std::complex<float>> ||
+                std::same_as<TargetType, std::complex<double>>) {
     return blas::lu_factorize<TargetType>(matrix);
   } else
 #endif
   {
-    if constexpr (std::is_same_v<TargetType, T>) {
+    if constexpr (std::same_as<TargetType, T>) {
       return detail::_plu(Matrix<TargetType>(matrix));
     } else {
       return detail::_plu(matrix.template cast<TargetType>());

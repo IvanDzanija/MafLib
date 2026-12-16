@@ -8,63 +8,39 @@ namespace maf::util {
 //=============================================================================
 // CONCEPTS
 //=============================================================================
-/** @brief Trait detecting std::complex specializations. */
+/**
+ * @brief Real scalar underlying a numeric type (U for complex<U>, else T).
+ * @details std::abs already has exactly this behaviour: identity for
+ * arithmetic types, underlying value_type for std::complex.
+ */
 template <typename T>
-struct is_complex : std::false_type {};
-template <typename U>
-struct is_complex<std::complex<U>> : std::true_type {};
-template <typename T>
-inline constexpr bool is_complex_v = is_complex<std::remove_cvref_t<T>>::value;
+using scalar_type_t = decltype(std::abs(std::declval<std::remove_cvref_t<T>>()));
 
-/** @brief Real scalar underlying a numeric type (U for complex<U>, else T). */
+/** @brief std::complex types. */
 template <typename T>
-struct scalar_type {
-  using type = std::remove_cvref_t<T>;
-};
-template <typename U>
-struct scalar_type<std::complex<U>> {
-  using type = U;
-};
-template <typename T>
-using scalar_type_t = typename scalar_type<std::remove_cvref_t<T>>::type;
+concept Complex = !std::is_arithmetic_v<std::remove_cvref_t<T>> &&
+                  std::same_as<std::remove_cvref_t<T>, std::complex<scalar_type_t<T>>>;
 
 /** @brief Concept for numeric types: arithmetic types and std::complex of them. */
 template <typename T>
-concept Numeric = std::is_arithmetic_v<T> || is_complex_v<T>;
+concept Numeric = std::is_arithmetic_v<T> || Complex<T>;
 
 /** @brief Floating-point types and std::complex of floating-point types. */
 template <typename T>
 concept FloatingOrComplex = std::floating_point<std::remove_cvref_t<T>> ||
-                            (is_complex_v<T> && std::floating_point<scalar_type_t<T>>);
+                            (Complex<T> && std::floating_point<scalar_type_t<T>>);
 
-/** @brief Conjugates complex values, identity for real values. */
+/**
+ * @brief Conjugates complex values, identity for real values.
+ * @details std::conj cannot be used directly in generic code: for
+ * arithmetic T it returns complex<T>, changing the type.
+ */
 template <Numeric T>
-[[nodiscard]] constexpr T conj_if_complex(const T &v) noexcept {
-  if constexpr (is_complex_v<T>) {
+[[nodiscard]] constexpr T conj(const T &v) noexcept {
+  if constexpr (Complex<T>) {
     return std::conj(v);
   } else {
     return v;
-  }
-}
-
-/** @brief Squared magnitude |v|^2 as a real scalar (std::norm for complex). */
-template <Numeric T>
-[[nodiscard]] constexpr scalar_type_t<T> norm_sq(const T &v) noexcept {
-  if constexpr (is_complex_v<T>) {
-    return std::norm(v);
-  } else {
-    return static_cast<scalar_type_t<T>>(v) * static_cast<scalar_type_t<T>>(v);
-  }
-}
-
-/** @brief Finiteness check that also works for std::complex (no std::isfinite
- * overload). */
-template <Numeric T>
-[[nodiscard]] constexpr bool is_finite(const T &v) noexcept {
-  if constexpr (is_complex_v<T>) {
-    return std::isfinite(v.real()) && std::isfinite(v.imag());
-  } else {
-    return std::isfinite(v);
   }
 }
 
@@ -119,7 +95,14 @@ template <Numeric T, Numeric U>
     return true;
   }
 
-  if (!is_finite(a) || !is_finite(b)) {
+  auto finite = [](const R &v) {
+    if constexpr (Complex<R>) {
+      return std::isfinite(v.real()) && std::isfinite(v.imag());
+    } else {
+      return std::isfinite(v);
+    }
+  };
+  if (!finite(a) || !finite(b)) {
     return false;
   }
 

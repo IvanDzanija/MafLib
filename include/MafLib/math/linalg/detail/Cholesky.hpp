@@ -43,12 +43,12 @@ template <FloatingOrComplex T>
       auto l_row_j = l.row_span(j);
 
       for (size_t k = 0; k < j; ++k) {
-        sum += norm_sq(l_row_j[k]);
+        sum += std::norm(l_row_j[k]);
       }
 
       T diag_t = matrix.at(j, j) - sum;
       S diag_val;
-      if constexpr (is_complex_v<T>) {
+      if constexpr (Complex<T>) {
         diag_val = diag_t.real();
       } else {
         diag_val = diag_t;
@@ -63,7 +63,7 @@ template <FloatingOrComplex T>
         auto l_row_i = l.row_span(i);
 
         for (size_t k = 0; k < j; ++k) {
-          sum_i += l_row_i[k] * conj_if_complex(l_row_j[k]);
+          sum_i += l_row_i[k] * util::conj(l_row_j[k]);
         }
         l_row_i[j] = (matrix.at(i, j) - sum_i) / l_row_j[j];
       }
@@ -81,7 +81,7 @@ template <FloatingOrComplex T>
           auto l_row_j = l.row_span(j);
 
           for (size_t k = 0; k < j; ++k) {
-            sum += l_row_i[k] * conj_if_complex(l_row_j[k]);
+            sum += l_row_i[k] * util::conj(l_row_j[k]);
           }
           l_row_i[j] = (matrix.at(i, j) - sum) / l_row_j[j];
         }
@@ -135,7 +135,7 @@ template <FloatingOrComplex T>
  */
 template <typename ResultType = void, Numeric T>
 [[nodiscard]] auto cholesky(const Matrix<T> &matrix) {
-  using TargetType = std::conditional_t<std::is_same_v<ResultType, void>,
+  using TargetType = std::conditional_t<std::same_as<ResultType, void>,
                                         util::float_promote_t<T>, ResultType>;
 
   static_assert(FloatingOrComplex<TargetType>,
@@ -143,7 +143,7 @@ template <typename ResultType = void, Numeric T>
 
   // Complex matrices must be Hermitian (A == A^H); real ones symmetric.
   const bool shape_ok =
-      is_complex_v<TargetType> ? matrix.is_hermitian() : matrix.is_symmetric();
+      Complex<TargetType> ? matrix.is_hermitian() : matrix.is_symmetric();
   if (!shape_ok) {
     throw std::invalid_argument(
         "Matrix must be symmetric (Hermitian for complex) to try Cholesky "
@@ -155,15 +155,14 @@ template <typename ResultType = void, Numeric T>
   }
 
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<TargetType, float> ||
-                std::is_same_v<TargetType, double> ||
-                std::is_same_v<TargetType, std::complex<float>> ||
-                std::is_same_v<TargetType, std::complex<double>>) {
+  if constexpr (std::same_as<TargetType, float> || std::same_as<TargetType, double> ||
+                std::same_as<TargetType, std::complex<float>> ||
+                std::same_as<TargetType, std::complex<double>>) {
     return blas::cholesky_factorize<TargetType>(matrix);
   } else
 #endif
   {
-    if constexpr (std::is_same_v<TargetType, T>) {
+    if constexpr (std::same_as<TargetType, T>) {
       return detail::_cholesky(matrix);
     } else {
       auto converted = matrix.template cast<TargetType>();

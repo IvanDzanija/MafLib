@@ -45,8 +45,8 @@ auto gemv(OP trans, const MatrixView<T> &A, const VectorView<U> &x) {
               (trans == OP::NOTRANS) ? Orientation::COLUMN : Orientation::ROW);
 
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<T_value_type, float> &&
-                std::is_same_v<U_value_type, float>) {
+  if constexpr (std::same_as<T_value_type, float> &&
+                std::same_as<U_value_type, float>) {
     if (trans == OP::NOTRANS) {
       blas::sgemvm(A.row_count(), A.column_count(), A.data(), x.data(),
                    x.get_increment(), y.data(), A.get_stride());
@@ -55,8 +55,8 @@ auto gemv(OP trans, const MatrixView<T> &A, const VectorView<U> &x) {
                    x.get_increment(), y.data(), A.get_stride());
     }
     return y;
-  } else if constexpr (std::is_same_v<T_value_type, double> &&
-                       std::is_same_v<U_value_type, double>) {
+  } else if constexpr (std::same_as<T_value_type, double> &&
+                       std::same_as<U_value_type, double>) {
     if (trans == OP::NOTRANS) {
       blas::dgemvm(A.row_count(), A.column_count(), A.data(), x.data(),
                    x.get_increment(), y.data(), A.get_stride());
@@ -65,8 +65,8 @@ auto gemv(OP trans, const MatrixView<T> &A, const VectorView<U> &x) {
                    x.get_increment(), y.data(), A.get_stride());
     }
     return y;
-  } else if constexpr (std::is_same_v<T_value_type, std::complex<float>> &&
-                       std::is_same_v<U_value_type, std::complex<float>>) {
+  } else if constexpr (std::same_as<T_value_type, std::complex<float>> &&
+                       std::same_as<U_value_type, std::complex<float>>) {
     if (trans == OP::NOTRANS) {
       blas::cgemvm(A.row_count(), A.column_count(), A.data(), x.data(),
                    x.get_increment(), y.data(), A.get_stride());
@@ -78,8 +78,8 @@ auto gemv(OP trans, const MatrixView<T> &A, const VectorView<U> &x) {
                    x.get_increment(), y.data(), A.get_stride());
     }
     return y;
-  } else if constexpr (std::is_same_v<T_value_type, std::complex<double>> &&
-                       std::is_same_v<U_value_type, std::complex<double>>) {
+  } else if constexpr (std::same_as<T_value_type, std::complex<double>> &&
+                       std::same_as<U_value_type, std::complex<double>>) {
     if (trans == OP::NOTRANS) {
       blas::zgemvm(A.row_count(), A.column_count(), A.data(), x.data(),
                    x.get_increment(), y.data(), A.get_stride());
@@ -127,26 +127,26 @@ void ger(MatrixView<T> &A, const VectorView<U> &x, const VectorView<U> &y,
   using R = std::common_type_t<T_value_type, U_value_type>;
 
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<T_value_type, float> &&
-                std::is_same_v<U_value_type, float>) {
+  if constexpr (std::same_as<T_value_type, float> &&
+                std::same_as<U_value_type, float>) {
     blas::sger(A.row_count(), A.column_count(), static_cast<float>(alpha), x.data(),
                x.get_increment(), y.data(), y.get_increment(), A.data(),
                A.get_stride());
     return;
-  } else if constexpr (std::is_same_v<T_value_type, double> &&
-                       std::is_same_v<U_value_type, double>) {
+  } else if constexpr (std::same_as<T_value_type, double> &&
+                       std::same_as<U_value_type, double>) {
     blas::dger(A.row_count(), A.column_count(), static_cast<double>(alpha), x.data(),
                x.get_increment(), y.data(), y.get_increment(), A.data(),
                A.get_stride());
     return;
-  } else if constexpr (std::is_same_v<T_value_type, std::complex<float>> &&
-                       std::is_same_v<U_value_type, std::complex<float>>) {
+  } else if constexpr (std::same_as<T_value_type, std::complex<float>> &&
+                       std::same_as<U_value_type, std::complex<float>>) {
     blas::cgeru(A.row_count(), A.column_count(),
                 static_cast<std::complex<float>>(alpha), x.data(), x.get_increment(),
                 y.data(), y.get_increment(), A.data(), A.get_stride());
     return;
-  } else if constexpr (std::is_same_v<T_value_type, std::complex<double>> &&
-                       std::is_same_v<U_value_type, std::complex<double>>) {
+  } else if constexpr (std::same_as<T_value_type, std::complex<double>> &&
+                       std::same_as<U_value_type, std::complex<double>>) {
     blas::zgeru(A.row_count(), A.column_count(),
                 static_cast<std::complex<double>>(alpha), x.data(), x.get_increment(),
                 y.data(), y.get_increment(), A.data(), A.get_stride());
@@ -193,17 +193,17 @@ auto dot(const VectorView<T> &x, const VectorView<U> &y) {
   }
 
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<T_value_type, float> &&
-                std::is_same_v<U_value_type, float>) {
+  if constexpr (std::same_as<T_value_type, float> &&
+                std::same_as<U_value_type, float>) {
     return blas::sdot(n, x.data(), x.get_increment(), y.data(), y.get_increment());
-  } else if constexpr (std::is_same_v<T_value_type, double> &&
-                       std::is_same_v<U_value_type, double>) {
+  } else if constexpr (std::same_as<T_value_type, double> &&
+                       std::same_as<U_value_type, double>) {
     return blas::ddot(n, x.data(), x.get_increment(), y.data(), y.get_increment());
-  } else if constexpr (std::is_same_v<T_value_type, std::complex<float>> &&
-                       std::is_same_v<U_value_type, std::complex<float>>) {
+  } else if constexpr (std::same_as<T_value_type, std::complex<float>> &&
+                       std::same_as<U_value_type, std::complex<float>>) {
     return blas::cdotc(n, x.data(), x.get_increment(), y.data(), y.get_increment());
-  } else if constexpr (std::is_same_v<T_value_type, std::complex<double>> &&
-                       std::is_same_v<U_value_type, std::complex<double>>) {
+  } else if constexpr (std::same_as<T_value_type, std::complex<double>> &&
+                       std::same_as<U_value_type, std::complex<double>>) {
     return blas::zdotc(n, x.data(), x.get_increment(), y.data(), y.get_increment());
   }
 #endif
@@ -213,11 +213,11 @@ auto dot(const VectorView<T> &x, const VectorView<U> &y) {
   if (n > OMP_LINEAR_LIMIT) {
 #pragma omp parallel for reduction(+ : result)
     for (size_t i = 0; i < n; ++i) {
-      result += conj_if_complex(static_cast<R>(x[i])) * static_cast<R>(y[i]);
+      result += util::conj(static_cast<R>(x[i])) * static_cast<R>(y[i]);
     }
   } else {
     for (size_t i = 0; i < n; ++i) {
-      result += conj_if_complex(static_cast<R>(x[i])) * static_cast<R>(y[i]);
+      result += util::conj(static_cast<R>(x[i])) * static_cast<R>(y[i]);
     }
   }
   return result;
@@ -234,17 +234,17 @@ auto bilinear_dot(const VectorView<T> &x, const VectorView<U> &y) {
     throw std::invalid_argument("Vectors must be of same size for dot product!");
   }
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<T_value_type, float> &&
-                std::is_same_v<U_value_type, float>) {
+  if constexpr (std::same_as<T_value_type, float> &&
+                std::same_as<U_value_type, float>) {
     return blas::sdot(n, x.data(), x.get_increment(), y.data(), y.get_increment());
-  } else if constexpr (std::is_same_v<T_value_type, double> &&
-                       std::is_same_v<U_value_type, double>) {
+  } else if constexpr (std::same_as<T_value_type, double> &&
+                       std::same_as<U_value_type, double>) {
     return blas::ddot(n, x.data(), x.get_increment(), y.data(), y.get_increment());
-  } else if constexpr (std::is_same_v<T_value_type, std::complex<float>> &&
-                       std::is_same_v<U_value_type, std::complex<float>>) {
+  } else if constexpr (std::same_as<T_value_type, std::complex<float>> &&
+                       std::same_as<U_value_type, std::complex<float>>) {
     return blas::cdotu(n, x.data(), x.get_increment(), y.data(), y.get_increment());
-  } else if constexpr (std::is_same_v<T_value_type, std::complex<double>> &&
-                       std::is_same_v<U_value_type, std::complex<double>>) {
+  } else if constexpr (std::same_as<T_value_type, std::complex<double>> &&
+                       std::same_as<U_value_type, std::complex<double>>) {
     return blas::zdotu(n, x.data(), x.get_increment(), y.data(), y.get_increment());
   }
 #endif
@@ -323,7 +323,7 @@ void conj_trans_gemv(const VectorView<T> &x, const MatrixView<U> &A, Vector<R> &
   for (size_t j = 0; j < A.column_count(); ++j) {
     R sum = 0;
     for (size_t i = 0; i < A.row_count(); ++i) {
-      sum += conj_if_complex(static_cast<R>(A[i][j])) * static_cast<R>(x[i]);
+      sum += util::conj(static_cast<R>(A[i][j])) * static_cast<R>(x[i]);
     }
     y[j] = sum;
   }

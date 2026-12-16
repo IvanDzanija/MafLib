@@ -62,7 +62,7 @@ template <FloatingOrComplex T>
     throw std::out_of_range("Householder column index out of range!");
   }
 #if defined(BLAS_AVAILABLE)
-  if constexpr (std::is_same_v<T, float> || std::is_same_v<T, double>) {
+  if constexpr (std::same_as<T, float> || std::same_as<T, double>) {
     return blas::householder_reflector(a_work, j);
   }
 #endif
@@ -70,7 +70,7 @@ template <FloatingOrComplex T>
   // sigma = |x_tail|^2 (real)
   S sigma = S(0);
   for (size_t i = j + 1; i < m; ++i) {
-    sigma += norm_sq(a_work[i, j]);
+    sigma += std::norm(a_work[i, j]);
   }
 
   // Simple case, already in canonical form
@@ -79,11 +79,11 @@ template <FloatingOrComplex T>
   }
 
   const T alpha = a_work[j, j];
-  const S normx = std::sqrt(norm_sq(alpha) + sigma);
+  const S normx = std::sqrt(std::norm(alpha) + sigma);
   // beta has magnitude ||x|| and phase opposite alpha (stability trick);
   // for real alpha this reduces to (alpha <= 0) ? +normx : -normx.
   T beta;
-  if constexpr (is_complex_v<T>) {
+  if constexpr (Complex<T>) {
     beta = (alpha == T(0)) ? T(-normx) : T(-normx) * (alpha / std::abs(alpha));
   } else {
     beta = (alpha <= S(0)) ? T(normx) : T(-normx);
@@ -97,7 +97,7 @@ template <FloatingOrComplex T>
 
   S vt_v = S(1);
   for (size_t i = j + 1; i < m; ++i) {
-    vt_v += norm_sq(a_work[i, j]);
+    vt_v += std::norm(a_work[i, j]);
   }
   return static_cast<T>(S(2) / vt_v);
 }
@@ -167,7 +167,7 @@ template <FloatingOrComplex T>
       // which is w^H (identical to w^T for real types).
       Vector<T> w = kernels::gemv(kernels::OP::CONJTRANS, a_block, v_view);
       for (size_t e = 0; e < w.size(); ++e) {
-        w[e] = conj_if_complex(w[e]);
+        w[e] = util::conj(w[e]);
       }
       auto w_view = w.view(0, w.size());
 
@@ -200,7 +200,7 @@ template <FloatingOrComplex T>
 
     Vector<T> w = kernels::gemv(kernels::OP::CONJTRANS, q_block, v_view);
     for (size_t e = 0; e < w.size(); ++e) {
-      w[e] = conj_if_complex(w[e]);
+      w[e] = util::conj(w[e]);
     }
 
     kernels::ger(q_block, v_view, w.view(0, w.size()), -tau[j]);
@@ -247,7 +247,7 @@ template <FloatingOrComplex T>
 template <typename ResultType = void, Numeric T>
 [[nodiscard]] auto qr_decompostion(const Matrix<T> &a, bool full_q = false,
                                    bool full_r = false) {
-  using TargetType = std::conditional_t<std::is_same_v<ResultType, void>,
+  using TargetType = std::conditional_t<std::same_as<ResultType, void>,
                                         util::float_promote_t<T>, ResultType>;
 
   static_assert(FloatingOrComplex<TargetType>,
@@ -258,15 +258,14 @@ template <typename ResultType = void, Numeric T>
   }
 
 #ifdef BLAS_AVAILABLE
-  if constexpr (std::is_same_v<TargetType, float> ||
-                std::is_same_v<TargetType, double> ||
-                std::is_same_v<TargetType, std::complex<float>> ||
-                std::is_same_v<TargetType, std::complex<double>>) {
+  if constexpr (std::same_as<TargetType, float> || std::same_as<TargetType, double> ||
+                std::same_as<TargetType, std::complex<float>> ||
+                std::same_as<TargetType, std::complex<double>>) {
     return blas::qr_factorize<TargetType>(a, full_q, full_r);
   } else
 #endif
   {
-    if constexpr (std::is_same_v<TargetType, T>) {
+    if constexpr (std::same_as<TargetType, T>) {
       return detail::_qr_decomposition(a, full_q, full_r);
     } else {
       auto converted = a.template cast<TargetType>();

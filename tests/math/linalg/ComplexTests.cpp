@@ -20,11 +20,11 @@ class ComplexTests : public ITest {
     static_assert(Numeric<Cf>);
     static_assert(Numeric<double>);
     static_assert(!Numeric<std::string>);
-    static_assert(is_complex_v<C>);
-    static_assert(!is_complex_v<double>);
-    static_assert(std::is_same_v<scalar_type_t<C>, double>);
-    static_assert(std::is_same_v<scalar_type_t<Cf>, float>);
-    static_assert(std::is_same_v<scalar_type_t<double>, double>);
+    static_assert(Complex<C>);
+    static_assert(!Complex<double>);
+    static_assert(std::same_as<scalar_type_t<C>, double>);
+    static_assert(std::same_as<scalar_type_t<Cf>, float>);
+    static_assert(std::same_as<scalar_type_t<double>, double>);
     static_assert(FloatingOrComplex<C>);
     static_assert(FloatingOrComplex<float>);
     static_assert(!FloatingOrComplex<int>);
@@ -33,14 +33,14 @@ class ComplexTests : public ITest {
 
   // TODO: Testing
   void should_promote_complex_types_to_themselves() {
-    static_assert(std::is_same_v<float_promote_t<C>, C>);
-    static_assert(std::is_same_v<float_promote_t<Cf>, Cf>);
-    static_assert(std::is_same_v<double_promote_t<C>, C>);
-    static_assert(std::is_same_v<double_promote_t<Cf>, Cf>);
-    static_assert(std::is_same_v<float_promote_t<int>, float>);
-    static_assert(std::is_same_v<float_promote_t<long long>, double>);
-    static_assert(std::is_same_v<float_promote_t<double>, double>);
-    assert_true(std::is_same_v<float_promote_t<C>, C>);
+    static_assert(std::same_as<float_promote_t<C>, C>);
+    static_assert(std::same_as<float_promote_t<Cf>, Cf>);
+    static_assert(std::same_as<double_promote_t<C>, C>);
+    static_assert(std::same_as<double_promote_t<Cf>, Cf>);
+    static_assert(std::same_as<float_promote_t<int>, float>);
+    static_assert(std::same_as<float_promote_t<long long>, double>);
+    static_assert(std::same_as<float_promote_t<double>, double>);
+    assert_true(std::same_as<float_promote_t<C>, C>);
   }
 
   // TODO: Testing
@@ -61,10 +61,8 @@ class ComplexTests : public ITest {
 
   // TODO: Testing
   void should_conjugate_only_complex_values() {
-    assert_true(conj_if_complex(C{1.0, 2.0}) == C{1.0, -2.0});
-    assert_true(conj_if_complex(1.5) == 1.5);
-    assert_true(is_finite(C{1.0, 2.0}));
-    assert_true(!is_finite(C{std::numeric_limits<double>::quiet_NaN(), 0.0}));
+    assert_true(util::conj(C{1.0, 2.0}) == C{1.0, -2.0});
+    assert_true(util::conj(1.5) == 1.5);
   }
 
   // TODO: Testing
@@ -106,7 +104,7 @@ class ComplexTests : public ITest {
     math::Vector<C> v(2);
     v[0] = C{3.0, 0.0};
     v[1] = C{0.0, 4.0};
-    static_assert(std::is_same_v<decltype(v.norm()), double>);
+    static_assert(std::same_as<decltype(v.norm()), double>);
     assert_true(is_close(v.norm(), 5.0));
 
     v.normalize();

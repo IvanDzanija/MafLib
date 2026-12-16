@@ -11,8 +11,9 @@
  * @file LapackQRRoutines.hpp
  * @brief LAPACK QR factorization routines (geqrf/orgqr/ungqr, larfg) built on top of
  * the Matrix class.
+ * Identical counterparts are provided by maf::math::acc (Accelerate, Apple)
+ * and maf::math::oblas (OpenBLAS, Linux).
  */
-
 namespace maf::math::detail {
 /**
  * @brief Copies the upper triangle of a compact LAPACK QR factorization
@@ -33,7 +34,7 @@ template <typename DataType>
 
 /**
  * @brief Copies a generated Q (column-major buffer in a_lap) into a
- * row-major Matrix.
+ * row-major Matrix via the flipped-index read.
  */
 template <typename DataType>
 [[nodiscard]] Matrix<DataType> extract_qr_q(const Matrix<DataType> &a_lap, size_t m,
@@ -83,7 +84,7 @@ template <Numeric T>
   T *x = n > 1 ? &a_matrix[j + 1, j] : alpha;
   T tau{};
 
-  if constexpr (std::is_same_v<T, float>) {
+  if constexpr (std::same_as<T, float>) {
     slarfg_(&n, alpha, x, &incx, &tau);
   } else {
     dlarfg_(&n, alpha, x, &incx, &tau);
@@ -99,22 +100,20 @@ inline void qr_geqrf_inplace(DataType *a, __LAPACK_int &mm, __LAPACK_int &nn,
   __LAPACK_int info{0};
   __LAPACK_int lwork{-1};
   DataType wq{0};  // query writes WORK(1); size is its real part for complex
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     sgeqrf_(&mm, &nn, a, &lda, tau, &wq, &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cgeqrf_(&mm, &nn, a, &lda, tau, &wq, &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zgeqrf_(&mm, &nn, a, &lda, tau, &wq, &lwork, &info);
   } else {
     dgeqrf_(&mm, &nn, a, &lda, tau, &wq, &lwork, &info);
   }
-
   if (info != 0) {
     throw std::runtime_error("Accelerate/LAPACK geqrf workspace query failed");
   }
-
   scalar_type_t<DataType> wq_real;
-  if constexpr (is_complex_v<DataType>) {
+  if constexpr (Complex<DataType>) {
     wq_real = wq.real();
   } else {
     wq_real = wq;
@@ -122,11 +121,11 @@ inline void qr_geqrf_inplace(DataType *a, __LAPACK_int &mm, __LAPACK_int &nn,
   lwork = static_cast<__LAPACK_int>(std::max<scalar_type_t<DataType>>(
       scalar_type_t<DataType>(1), std::ceil(wq_real)));
   std::vector<DataType> work(static_cast<size_t>(lwork));
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     sgeqrf_(&mm, &nn, a, &lda, tau, work.data(), &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cgeqrf_(&mm, &nn, a, &lda, tau, work.data(), &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zgeqrf_(&mm, &nn, a, &lda, tau, work.data(), &lwork, &info);
   } else {
     dgeqrf_(&mm, &nn, a, &lda, tau, work.data(), &lwork, &info);
@@ -143,40 +142,36 @@ inline void qr_orgqr_generate(DataType *a, __LAPACK_int &mm, __LAPACK_int &qcols
   __LAPACK_int info{0};
   __LAPACK_int lwork{-1};
   DataType wq{0};
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     sorgqr_(&mm, &qcols, &kk, a, &lda, tau, &wq, &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cungqr_(&mm, &qcols, &kk, a, &lda, tau, &wq, &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zungqr_(&mm, &qcols, &kk, a, &lda, tau, &wq, &lwork, &info);
   } else {
     dorgqr_(&mm, &qcols, &kk, a, &lda, tau, &wq, &lwork, &info);
   }
-
   if (info != 0) {
     throw std::runtime_error("Accelerate/LAPACK orgqr/ungqr workspace query failed");
   }
-
   scalar_type_t<DataType> wq_real;
-  if constexpr (is_complex_v<DataType>) {
+  if constexpr (Complex<DataType>) {
     wq_real = wq.real();
   } else {
     wq_real = wq;
   }
-
   lwork = static_cast<__LAPACK_int>(std::max<scalar_type_t<DataType>>(
       scalar_type_t<DataType>(1), std::ceil(wq_real)));
   std::vector<DataType> work(static_cast<size_t>(lwork));
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     sorgqr_(&mm, &qcols, &kk, a, &lda, tau, work.data(), &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cungqr_(&mm, &qcols, &kk, a, &lda, tau, work.data(), &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zungqr_(&mm, &qcols, &kk, a, &lda, tau, work.data(), &lwork, &info);
   } else {
     dorgqr_(&mm, &qcols, &kk, a, &lda, tau, work.data(), &lwork, &info);
   }
-
   if (info != 0) {
     throw std::runtime_error("Accelerate/LAPACK orgqr failed");
   }
@@ -270,7 +265,7 @@ template <Numeric T>
   T *x = n > 1 ? &a_matrix[j + 1, j] : alpha;
   T tau{};
 
-  if constexpr (std::is_same_v<T, float>) {
+  if constexpr (std::same_as<T, float>) {
     slarfg_(&n, alpha, x, &incx, &tau);
   } else {
     dlarfg_(&n, alpha, x, &incx, &tau);
@@ -285,11 +280,11 @@ inline void qr_geqrf_inplace(DataType *a, int &mm, int &nn, int &lda, DataType *
   int info{0};
   int lwork{-1};
   DataType wq{0};  // query writes WORK(1); size is its real part for complex
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     sgeqrf_(&mm, &nn, a, &lda, tau, &wq, &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cgeqrf_(&mm, &nn, a, &lda, tau, &wq, &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zgeqrf_(&mm, &nn, a, &lda, tau, &wq, &lwork, &info);
   } else {
     dgeqrf_(&mm, &nn, a, &lda, tau, &wq, &lwork, &info);
@@ -298,7 +293,7 @@ inline void qr_geqrf_inplace(DataType *a, int &mm, int &nn, int &lda, DataType *
     throw std::runtime_error("OpenBLAS/LAPACK geqrf workspace query failed");
   }
   scalar_type_t<DataType> wq_real;
-  if constexpr (is_complex_v<DataType>) {
+  if constexpr (Complex<DataType>) {
     wq_real = wq.real();
   } else {
     wq_real = wq;
@@ -306,11 +301,11 @@ inline void qr_geqrf_inplace(DataType *a, int &mm, int &nn, int &lda, DataType *
   lwork = static_cast<int>(std::max<scalar_type_t<DataType>>(scalar_type_t<DataType>(1),
                                                              std::ceil(wq_real)));
   std::vector<DataType> work(static_cast<size_t>(lwork));
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     sgeqrf_(&mm, &nn, a, &lda, tau, work.data(), &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cgeqrf_(&mm, &nn, a, &lda, tau, work.data(), &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zgeqrf_(&mm, &nn, a, &lda, tau, work.data(), &lwork, &info);
   } else {
     dgeqrf_(&mm, &nn, a, &lda, tau, work.data(), &lwork, &info);
@@ -327,11 +322,11 @@ inline void qr_orgqr_generate(DataType *a, int &mm, int &qcols, int &kk, int &ld
   int info{0};
   int lwork{-1};
   DataType wq{0};
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     sorgqr_(&mm, &qcols, &kk, a, &lda, tau, &wq, &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cungqr_(&mm, &qcols, &kk, a, &lda, tau, &wq, &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zungqr_(&mm, &qcols, &kk, a, &lda, tau, &wq, &lwork, &info);
   } else {
     dorgqr_(&mm, &qcols, &kk, a, &lda, tau, &wq, &lwork, &info);
@@ -340,7 +335,7 @@ inline void qr_orgqr_generate(DataType *a, int &mm, int &qcols, int &kk, int &ld
     throw std::runtime_error("OpenBLAS/LAPACK orgqr/ungqr workspace query failed");
   }
   scalar_type_t<DataType> wq_real;
-  if constexpr (is_complex_v<DataType>) {
+  if constexpr (Complex<DataType>) {
     wq_real = wq.real();
   } else {
     wq_real = wq;
@@ -348,11 +343,11 @@ inline void qr_orgqr_generate(DataType *a, int &mm, int &qcols, int &kk, int &ld
   lwork = static_cast<int>(std::max<scalar_type_t<DataType>>(scalar_type_t<DataType>(1),
                                                              std::ceil(wq_real)));
   std::vector<DataType> work(static_cast<size_t>(lwork));
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     sorgqr_(&mm, &qcols, &kk, a, &lda, tau, work.data(), &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cungqr_(&mm, &qcols, &kk, a, &lda, tau, work.data(), &lwork, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zungqr_(&mm, &qcols, &kk, a, &lda, tau, work.data(), &lwork, &info);
   } else {
     dorgqr_(&mm, &qcols, &kk, a, &lda, tau, work.data(), &lwork, &info);

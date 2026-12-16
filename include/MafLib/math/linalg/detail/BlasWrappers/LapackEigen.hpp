@@ -25,7 +25,7 @@ template <typename DataType, Numeric T>
   auto *a = a_lap.data();
 
   auto nn = static_cast<__LAPACK_int>(n);
-  if constexpr (is_complex_v<DataType>) {
+  if constexpr (Complex<DataType>) {
     // Complex geev: complex eigenvalues W, real workspace RWORK(2*N).
     static constexpr char JOBVL = 'N';
     static constexpr char JOBVR = 'V';
@@ -38,7 +38,7 @@ template <typename DataType, Numeric T>
     __LAPACK_int info{0};
     __LAPACK_int lwork{-1};
     DataType wq{0};
-    if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    if constexpr (std::same_as<DataType, std::complex<float>>) {
       cgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
              &nn, &wq, &lwork, rwork.data(), &info);
     } else {
@@ -51,7 +51,7 @@ template <typename DataType, Numeric T>
     const S wq_real = wq.real();
     lwork = static_cast<__LAPACK_int>(std::max<S>(S(1), std::ceil(wq_real)));
     std::vector<DataType> work(static_cast<size_t>(lwork));
-    if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    if constexpr (std::same_as<DataType, std::complex<float>>) {
       cgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
              &nn, work.data(), &lwork, rwork.data(), &info);
     } else {
@@ -79,7 +79,7 @@ template <typename DataType, Numeric T>
     __LAPACK_int info{0};
     __LAPACK_int lwork{-1};
     DataType wq{0};
-    if constexpr (std::is_same_v<DataType, float>) {
+    if constexpr (std::same_as<DataType, float>) {
       sgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
              e_vcs.data(), &nn, &wq, &lwork, &info);
     } else {
@@ -94,7 +94,7 @@ template <typename DataType, Numeric T>
     lwork = static_cast<__LAPACK_int>(std::max(ONE, std::ceil(wq)));
     std::vector<DataType> work(static_cast<size_t>(lwork));
 
-    if constexpr (std::is_same_v<DataType, float>) {
+    if constexpr (std::same_as<DataType, float>) {
       sgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
              e_vcs.data(), &nn, work.data(), &lwork, &info);
     } else {
@@ -158,14 +158,14 @@ template <typename DataType, Numeric T>
   int info{0};
   int lwork{-1};
 
-  if constexpr (is_complex_v<DataType>) {
+  if constexpr (Complex<DataType>) {
     using S = scalar_type_t<DataType>;
     std::vector<DataType> w(n);
     std::vector<S> rwork(2 * n);
     Matrix<DataType> e_vcs(n, n);
     Matrix<DataType> vl_dummy(n, n);
     DataType wq{0};
-    if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    if constexpr (std::same_as<DataType, std::complex<float>>) {
       cgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
              &nn, &wq, &lwork, rwork.data(), &info);
     } else {
@@ -178,7 +178,7 @@ template <typename DataType, Numeric T>
     const S wq_real = wq.real();
     lwork = static_cast<int>(std::max<S>(S(1), std::ceil(wq_real)));
     std::vector<DataType> work(static_cast<size_t>(lwork));
-    if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    if constexpr (std::same_as<DataType, std::complex<float>>) {
       cgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
              &nn, work.data(), &lwork, rwork.data(), &info);
     } else {
@@ -201,7 +201,7 @@ template <typename DataType, Numeric T>
     Matrix<DataType> e_vcs(n, n);
     Matrix<DataType> vl_dummy(n, n);
     DataType wq{0};
-    if constexpr (std::is_same_v<DataType, float>) {
+    if constexpr (std::same_as<DataType, float>) {
       sgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
              e_vcs.data(), &nn, &wq, &lwork, &info);
     } else {
@@ -213,7 +213,7 @@ template <typename DataType, Numeric T>
     }
     lwork = static_cast<int>(std::max<double>(1.0, std::ceil(static_cast<double>(wq))));
     std::vector<DataType> work(static_cast<size_t>(lwork));
-    if constexpr (std::is_same_v<DataType, float>) {
+    if constexpr (std::same_as<DataType, float>) {
       sgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
              e_vcs.data(), &nn, work.data(), &lwork, &info);
     } else {

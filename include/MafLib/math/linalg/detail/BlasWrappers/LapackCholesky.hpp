@@ -39,11 +39,11 @@ template <typename DataType, Numeric T>
   auto nn = static_cast<__LAPACK_int>(n);
   const char uplo = 'L';
   __LAPACK_int info = 0;
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     spotrf_(&uplo, &nn, a, &nn, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cpotrf_(&uplo, &nn, a, &nn, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zpotrf_(&uplo, &nn, a, &nn, &info);
   } else {
     dpotrf_(&uplo, &nn, a, &nn, &info);
@@ -103,11 +103,11 @@ template <typename DataType, Numeric T>
   auto nn = static_cast<int>(n);
   const char uplo = 'L';
   int info = 0;
-  if constexpr (std::is_same_v<DataType, float>) {
+  if constexpr (std::same_as<DataType, float>) {
     spotrf_(&uplo, &nn, a, &nn, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<float>>) {
     cpotrf_(&uplo, &nn, a, &nn, &info);
-  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+  } else if constexpr (std::same_as<DataType, std::complex<double>>) {
     zpotrf_(&uplo, &nn, a, &nn, &info);
   } else {
     dpotrf_(&uplo, &nn, a, &nn, &info);

@@ -312,7 +312,8 @@ class Vector {
     using S = scalar_type_t<T>;
     S sum = S(0);
 
-    omp_loop_reduce(_data.size(), sum, [&](size_t i) { sum += norm_sq(_data[i]); });
+    omp_loop_reduce(_data.size(), sum,
+                    [&](size_t i) { sum += static_cast<S>(std::norm(_data[i])); });
 
     return std::sqrt(sum);
   }
@@ -584,15 +585,15 @@ class Vector {
     }
 
 #ifdef BLAS_AVAILABLE
-    if constexpr (std::is_same_v<T, double> && std::is_same_v<U, double>) {
+    if constexpr (std::same_as<T, double> && std::same_as<U, double>) {
       return blas::ddot(size(), _data.data(), 1, other.data(), 1);
-    } else if constexpr (std::is_same_v<T, float> && std::is_same_v<U, float>) {
+    } else if constexpr (std::same_as<T, float> && std::same_as<U, float>) {
       return blas::sdot(size(), _data.data(), 1, other.data(), 1);
-    } else if constexpr (std::is_same_v<T, std::complex<float>> &&
-                         std::is_same_v<U, std::complex<float>>) {
+    } else if constexpr (std::same_as<T, std::complex<float>> &&
+                         std::same_as<U, std::complex<float>>) {
       return blas::cdotc(size(), _data.data(), 1, other.data(), 1);
-    } else if constexpr (std::is_same_v<T, std::complex<double>> &&
-                         std::is_same_v<U, std::complex<double>>) {
+    } else if constexpr (std::same_as<T, std::complex<double>> &&
+                         std::same_as<U, std::complex<double>>) {
       return blas::zdotc(size(), _data.data(), 1, other.data(), 1);
     }
 #endif
@@ -608,15 +609,15 @@ class Vector {
       throw std::invalid_argument("Vectors must be of same size!");
     }
 #ifdef BLAS_AVAILABLE
-    if constexpr (std::is_same_v<T, double> && std::is_same_v<U, double>) {
+    if constexpr (std::same_as<T, double> && std::same_as<U, double>) {
       return blas::ddot(size(), _data.data(), 1, other.data(), 1);
-    } else if constexpr (std::is_same_v<T, float> && std::is_same_v<U, float>) {
+    } else if constexpr (std::same_as<T, float> && std::same_as<U, float>) {
       return blas::sdot(size(), _data.data(), 1, other.data(), 1);
-    } else if constexpr (std::is_same_v<T, std::complex<float>> &&
-                         std::is_same_v<U, std::complex<float>>) {
+    } else if constexpr (std::same_as<T, std::complex<float>> &&
+                         std::same_as<U, std::complex<float>>) {
       return blas::cdotu(size(), _data.data(), 1, other.data(), 1);
-    } else if constexpr (std::is_same_v<T, std::complex<double>> &&
-                         std::is_same_v<U, std::complex<double>>) {
+    } else if constexpr (std::same_as<T, std::complex<double>> &&
+                         std::same_as<U, std::complex<double>>) {
       return blas::zdotu(size(), _data.data(), 1, other.data(), 1);
     }
 #endif
@@ -721,7 +722,7 @@ class Vector {
     }
 
 #ifdef BLAS_AVAILABLE
-    if constexpr (std::is_same_v<R, float>) {
+    if constexpr (std::same_as<R, float>) {
       std::vector<float> m_converted;
       std::vector<float> v_converted;
       const float *m_ptr = util::to_pointer(m_converted, other.data_vector());
@@ -729,7 +730,7 @@ class Vector {
       Vector<float> result(r, Orientation::ROW);
       blas::sgevmm(m, r, m_ptr, v_ptr, 1, result.data(), r);
       return result;
-    } else if constexpr (std::is_same_v<R, double>) {
+    } else if constexpr (std::same_as<R, double>) {
       std::vector<double> m_converted;
       std::vector<double> v_converted;
       const double *m_ptr = util::to_pointer(m_converted, other.data_vector());
@@ -737,7 +738,7 @@ class Vector {
       Vector<double> result(r, Orientation::ROW);
       blas::dgevmm(m, r, m_ptr, v_ptr, 1, result.data(), r);
       return result;
-    } else if constexpr (std::is_same_v<R, std::complex<float>>) {
+    } else if constexpr (std::same_as<R, std::complex<float>>) {
       std::vector<std::complex<float>> m_converted;
       std::vector<std::complex<float>> v_converted;
       const auto *m_ptr = util::to_pointer(m_converted, other.data_vector());
@@ -745,7 +746,7 @@ class Vector {
       Vector<std::complex<float>> result(r, Orientation::ROW);
       blas::cgevmm(m, r, m_ptr, v_ptr, 1, result.data(), r);
       return result;
-    } else if constexpr (std::is_same_v<R, std::complex<double>>) {
+    } else if constexpr (std::same_as<R, std::complex<double>>) {
       std::vector<std::complex<double>> m_converted;
       std::vector<std::complex<double>> v_converted;
       const auto *m_ptr = util::to_pointer(m_converted, other.data_vector());
@@ -857,7 +858,7 @@ class Vector {
     omp_loop_reduce(size(), result, [&](size_t i) {
       R lhs = static_cast<R>(_data[i]);
       if (conjugate_first) {
-        lhs = conj_if_complex(lhs);
+        lhs = util::conj(lhs);
       }
       result += lhs * static_cast<R>(other[i]);
     });
