@@ -2,7 +2,7 @@
 #define QR_HPP
 
 #pragma once
-#include "MafLib/math/linalg/detail/BlasWrappers/LapackRoutines.hpp"
+#include "MafLib/math/linalg/detail/BlasWrappers/LapackQR.hpp"
 #include "MafLib/math/linalg/detail/Matrix.hpp"
 #include "MafLib/math/linalg/detail/MatrixView.hpp"
 #include "MafLib/math/linalg/detail/Vector.hpp"

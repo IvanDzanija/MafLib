@@ -1,7 +1,7 @@
 #ifndef MAF_EIGEN_H
 #define MAF_EIGEN_H
 
-#include "MafLib/math/linalg/detail/BlasWrappers/LapackRoutines.hpp"
+#include "MafLib/math/linalg/detail/BlasWrappers/LapackEigen.hpp"
 #include "Matrix.hpp"
 #include "Vector.hpp"
 

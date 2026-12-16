@@ -1,7 +1,7 @@
 #ifndef CHOLESKY_H
 #define CHOLESKY_H
 #pragma once
-#include "MafLib/math/linalg/detail/BlasWrappers/LapackRoutines.hpp"
+#include "MafLib/math/linalg/detail/BlasWrappers/LapackCholesky.hpp"
 #include "MafLib/math/linalg/detail/Matrix.hpp"
 
 /**

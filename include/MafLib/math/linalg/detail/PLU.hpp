@@ -1,7 +1,7 @@
 #ifndef PLU_H
 #define PLU_H
 #pragma once
-#include "MafLib/math/linalg/detail/BlasWrappers/LapackRoutines.hpp"
+#include "MafLib/math/linalg/detail/BlasWrappers/LapackPLU.hpp"
 #include "MafLib/math/linalg/detail/Matrix.hpp"
 
 /**
