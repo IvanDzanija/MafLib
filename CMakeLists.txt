@@ -103,6 +103,16 @@ else()
     message(STATUS "OpenMP NOT found. Building without it.")
 endif()
 
+# OpenMP reductions may emit __atomic_* libcalls on Linux (unlike macOS,
+# where libSystem provides them); link libatomic when available.
+if(UNIX AND NOT APPLE)
+    find_library(ATOMIC_LIBRARY NAMES atomic)
+    if(ATOMIC_LIBRARY)
+        message(STATUS "Found libatomic. Linking it for OpenMP reductions.")
+        target_link_libraries(${PROJECT_NAME} INTERFACE ${ATOMIC_LIBRARY})
+    endif()
+endif()
+
 target_include_directories(${PROJECT_NAME}
     INTERFACE
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
