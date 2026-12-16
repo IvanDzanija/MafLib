@@ -19,11 +19,10 @@ template <std::floating_point T>
 struct QRResult;  // Defined in QR.hpp
 template <std::floating_point T>
 struct PLUResult;  // Defined in PLU.hpp
-// Defined in Eigen.hpp
 template <std::floating_point T>
-struct EigenPair;
+struct EigenPair;  // Defined in Eigen.hpp
 template <std::floating_point T>
-using EigenResult = std::vector<EigenPair<T>>;
+using EigenResult = std::vector<EigenPair<T>>;  // Defined in Eigen.hpp
 
 namespace detail {
 /** @brief Converts given matrix to matrix of correct type. */
@@ -273,8 +272,8 @@ template <typename DataType, Numeric T>
   auto a_lap = detail::_get_working_lapack_matrix<DataType>(a_matrix);
   auto *a = a_lap.data();
 
-  const char jobvl = 'N';
-  const char jobvr = 'V';
+  static constexpr char JOBVL = 'N';
+  static constexpr char JOBVR = 'V';
   auto nn = static_cast<__LAPACK_int>(n);
   std::vector<DataType> wr(n);
   std::vector<DataType> wi(n);
@@ -284,10 +283,10 @@ template <typename DataType, Numeric T>
   __LAPACK_int lwork{-1};
   DataType wq{0};
   if constexpr (std::is_same_v<DataType, float>) {
-    sgeev_(&jobvl, &jobvr, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+    sgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
            e_vcs.data(), &nn, &wq, &lwork, &info);
   } else {
-    dgeev_(&jobvl, &jobvr, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+    dgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
            e_vcs.data(), &nn, &wq, &lwork, &info);
   }
 
@@ -296,10 +295,10 @@ template <typename DataType, Numeric T>
   std::vector<DataType> work(static_cast<size_t>(lwork));
 
   if constexpr (std::is_same_v<DataType, float>) {
-    sgeev_(&jobvl, &jobvr, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+    sgeev_(&JOBVL, &JOBVL, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
            e_vcs.data(), &nn, work.data(), &lwork, &info);
   } else {
-    dgeev_(&jobvl, &jobvr, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+    dgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
            e_vcs.data(), &nn, work.data(), &lwork, &info);
   }
 

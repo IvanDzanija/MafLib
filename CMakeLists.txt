@@ -116,7 +116,7 @@ target_compile_options(${PROJECT_NAME}
         -fcolor-diagnostics
         -Wall -Wextra -Wpedantic
         $<$<CONFIG:Debug>:-g -O0 -fsanitize=address -fsanitize=undefined>
-        $<$<CONFIG:Release>:-O3 -ffast-math -march=native -funroll-loops -DNDEBUG>
+        $<$<CONFIG:Release>:-O3 -march=native -funroll-loops -DNDEBUG>
 )
 target_link_options(${PROJECT_NAME}
     INTERFACE

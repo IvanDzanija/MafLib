@@ -362,7 +362,7 @@ int main() {
   maf::measure::plu_bench();
   maf::measure::cholesky_bench();
   maf::measure::qr_bench({512, 1024, 2048});
-  maf::measure::eigen_bench({128, 256, 512});
+  // maf::measure::eigen_bench({128, 256, 512});
   maf::measure::cast_bench();
   maf::measure::gemv_bench();
 

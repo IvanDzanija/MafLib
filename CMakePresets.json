@@ -28,7 +28,7 @@
                 "CMAKE_BUILD_TYPE": "Release",
                 "CMAKE_CXX_COMPILER": "clang++",
                 "CMAKE_C_COMPILER": "clang",
-                "CMAKE_CXX_FLAGS_RELEASE": "-O3 -ffast-math -march=native -funroll-loops -DNDEBUG",
+                "CMAKE_CXX_FLAGS_RELEASE": "-O3 -march=native -funroll-loops -DNDEBUG",
                 "BUILD_TESTS": "ON"
             },
             "environment": {
