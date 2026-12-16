@@ -121,6 +121,50 @@ inline void inplace_vsaddi(std::vector<int32> &x, const int32 alpha = 1) {
                     static_cast<int>(incy));
 }
 
+/** @brief Hermitian dot product conj(x).y (complex<float>). */
+[[nodiscard]] inline std::complex<float> cdotc(size_t n, const std::complex<float> *x,
+                                               size_t incx,
+                                               const std::complex<float> *y,
+                                               size_t incy) {
+  std::complex<float> result;
+  cblas_cdotc_sub(static_cast<__LAPACK_int>(n), x, static_cast<__LAPACK_int>(incx), y,
+                  static_cast<__LAPACK_int>(incy), &result);
+  return result;
+}
+
+/** @brief Hermitian dot product conj(x).y (complex<double>). */
+[[nodiscard]] inline std::complex<double> zdotc(size_t n, const std::complex<double> *x,
+                                                size_t incx,
+                                                const std::complex<double> *y,
+                                                size_t incy) {
+  std::complex<double> result;
+  cblas_zdotc_sub(static_cast<__LAPACK_int>(n), x, static_cast<__LAPACK_int>(incx), y,
+                  static_cast<__LAPACK_int>(incy), &result);
+  return result;
+}
+
+/** @brief Bilinear dot product x.y, no conjugation (complex<float>). */
+[[nodiscard]] inline std::complex<float> cdotu(size_t n, const std::complex<float> *x,
+                                               size_t incx,
+                                               const std::complex<float> *y,
+                                               size_t incy) {
+  std::complex<float> result;
+  cblas_cdotu_sub(static_cast<__LAPACK_int>(n), x, static_cast<__LAPACK_int>(incx), y,
+                  static_cast<__LAPACK_int>(incy), &result);
+  return result;
+}
+
+/** @brief Bilinear dot product x.y, no conjugation (complex<double>). */
+[[nodiscard]] inline std::complex<double> zdotu(size_t n, const std::complex<double> *x,
+                                                size_t incx,
+                                                const std::complex<double> *y,
+                                                size_t incy) {
+  std::complex<double> result;
+  cblas_zdotu_sub(static_cast<__LAPACK_int>(n), x, static_cast<__LAPACK_int>(incx), y,
+                  static_cast<__LAPACK_int>(incy), &result);
+  return result;
+}
+
 }  // namespace maf::math::acc
 #elifdef OPENBLAS_AVAILABLE
 namespace maf::math::oblas {
@@ -143,6 +187,50 @@ namespace maf::math::oblas {
                                  const double *y, size_t incy) {
   return cblas_ddot(static_cast<int>(n), x, static_cast<int>(incx), y,
                     static_cast<int>(incy));
+}
+
+/** @brief Hermitian dot product conj(x).y (complex<float>). */
+[[nodiscard]] inline std::complex<float> cdotc(size_t n, const std::complex<float> *x,
+                                               size_t incx,
+                                               const std::complex<float> *y,
+                                               size_t incy) {
+  std::complex<float> result;
+  cblas_cdotc_sub(static_cast<int>(n), x, static_cast<int>(incx), y,
+                  static_cast<int>(incy), &result);
+  return result;
+}
+
+/** @brief Hermitian dot product conj(x).y (complex<double>). */
+[[nodiscard]] inline std::complex<double> zdotc(size_t n, const std::complex<double> *x,
+                                                size_t incx,
+                                                const std::complex<double> *y,
+                                                size_t incy) {
+  std::complex<double> result;
+  cblas_zdotc_sub(static_cast<int>(n), x, static_cast<int>(incx), y,
+                  static_cast<int>(incy), &result);
+  return result;
+}
+
+/** @brief Bilinear dot product x.y, no conjugation (complex<float>). */
+[[nodiscard]] inline std::complex<float> cdotu(size_t n, const std::complex<float> *x,
+                                               size_t incx,
+                                               const std::complex<float> *y,
+                                               size_t incy) {
+  std::complex<float> result;
+  cblas_cdotu_sub(static_cast<int>(n), x, static_cast<int>(incx), y,
+                  static_cast<int>(incy), &result);
+  return result;
+}
+
+/** @brief Bilinear dot product x.y, no conjugation (complex<double>). */
+[[nodiscard]] inline std::complex<double> zdotu(size_t n, const std::complex<double> *x,
+                                                size_t incx,
+                                                const std::complex<double> *y,
+                                                size_t incy) {
+  std::complex<double> result;
+  cblas_zdotu_sub(static_cast<int>(n), x, static_cast<int>(incx), y,
+                  static_cast<int>(incy), &result);
+  return result;
 }
 
 }  // namespace maf::math::oblas

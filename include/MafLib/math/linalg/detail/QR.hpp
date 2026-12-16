@@ -32,7 +32,7 @@ namespace maf::math {
  * either the full or thin versions of Q and R based on their needs when calling
  * the QR_decomposition function.
  */
-template <std::floating_point T>
+template <FloatingOrComplex T>
 struct QRResult {
   Matrix<T> Q;
   Matrix<T> R;
@@ -55,41 +55,51 @@ namespace detail {
  * caller should ensure that A_work has enough space to store the reflector and that j
  * is a valid column index.
  */
-template <std::floating_point T>
+template <FloatingOrComplex T>
 [[nodiscard]] static inline T householder_column(MatrixView<T> a_work, size_t j) {
   const size_t m = a_work.row_count();
   if (j >= m) {
     throw std::out_of_range("Householder column index out of range!");
   }
-#ifdef BLAS_AVAILABLE
-  return blas::householder_reflector(a_work, j);
+#if defined(BLAS_AVAILABLE)
+  if constexpr (std::is_same_v<T, float> || std::is_same_v<T, double>) {
+    return blas::householder_reflector(a_work, j);
+  }
 #endif
-  // sigma = x_tail^2
-  T sigma = 0.0;
+  using S = scalar_type_t<T>;
+  // sigma = |x_tail|^2 (real)
+  S sigma = S(0);
   for (size_t i = j + 1; i < m; ++i) {
-    sigma += a_work[i, j] * a_work[i, j];
+    sigma += norm_sq(a_work[i, j]);
   }
 
   // Simple case, already in canonical form
-  if (sigma == 0.0) {
-    return 0.0;
+  if (sigma == S(0)) {
+    return T(0);
   }
 
   const T alpha = a_work[j, j];
-  const T normx = std::sqrt(alpha * alpha + sigma);
-  const T beta = (alpha <= 0.0) ? normx : -normx;  // stability trick
-  const T u0_inv = 1.0 / (alpha - beta);
+  const S normx = std::sqrt(norm_sq(alpha) + sigma);
+  // beta has magnitude ||x|| and phase opposite alpha (stability trick);
+  // for real alpha this reduces to (alpha <= 0) ? +normx : -normx.
+  T beta;
+  if constexpr (is_complex_v<T>) {
+    beta = (alpha == T(0)) ? T(-normx) : T(-normx) * (alpha / std::abs(alpha));
+  } else {
+    beta = (alpha <= S(0)) ? T(normx) : T(-normx);
+  }
+  const T u0_inv = T(1) / (alpha - beta);
   for (size_t i = j + 1; i < m; ++i) {
     a_work[i, j] *= u0_inv;
   }
 
   a_work[j, j] = beta;
 
-  T vt_v = 1.0;
+  S vt_v = S(1);
   for (size_t i = j + 1; i < m; ++i) {
-    vt_v += a_work[i, j] * a_work[i, j];
+    vt_v += norm_sq(a_work[i, j]);
   }
-  return T(2) / vt_v;
+  return static_cast<T>(S(2) / vt_v);
 }
 
 /**
@@ -108,7 +118,7 @@ template <std::floating_point T>
  * householder_column() to store the reflector. The caller should ensure that j is a
  * valid column index and that A_work has enough space to store the reflector.
  */
-template <std::floating_point T>
+template <FloatingOrComplex T>
 [[nodiscard]] static inline Vector<T> load_reflector(const Matrix<T> &a_work,
                                                      size_t j) {
   const size_t m = a_work.row_count();
@@ -152,8 +162,8 @@ template <typename ResultType = void, Numeric T>
   using TargetType = std::conditional_t<std::is_same_v<ResultType, void>,
                                         util::float_promote_t<T>, ResultType>;
 
-  static_assert(std::is_floating_point_v<TargetType>,
-                "QR result type must be floating point!");
+  static_assert(FloatingOrComplex<TargetType>,
+                "QR result type must be floating point or complex!");
 
   const size_t m = a.row_count();
   const size_t n = a.column_count();
@@ -163,7 +173,9 @@ template <typename ResultType = void, Numeric T>
 
 #ifdef BLAS_AVAILABLE
   if constexpr (std::is_same_v<TargetType, float> ||
-                std::is_same_v<TargetType, double>) {
+                std::is_same_v<TargetType, double> ||
+                std::is_same_v<TargetType, std::complex<float>> ||
+                std::is_same_v<TargetType, std::complex<double>>) {
     return blas::qr_factorize<TargetType>(a, full_q, full_r);
   } else
 #endif
@@ -178,7 +190,7 @@ template <typename ResultType = void, Numeric T>
       auto aw_view = a_work.view(0, 0, m, n);
 
       tau[j] = detail::householder_column(aw_view, j);
-      if (tau[j] == 0.0) {
+      if (tau[j] == TargetType(0)) {
         continue;
       }
 
@@ -188,8 +200,12 @@ template <typename ResultType = void, Numeric T>
       if (j + 1 < n) {
         auto a_block = a_work.view(j, j + 1, m - j, n - (j + 1));
 
-        // w = A_block^T * v
-        Vector<TargetType> w = kernels::gemv(kernels::OP::TRANS, a_block, v_view);
+        // w = A_block^H * v, then conjugate: the update needs the row v^H * A_block,
+        // which is w^H (identical to w^T for real types).
+        Vector<TargetType> w = kernels::gemv(kernels::OP::CONJTRANS, a_block, v_view);
+        for (size_t e = 0; e < w.size(); ++e) {
+          w[e] = conj_if_complex(w[e]);
+        }
         auto w_view = w.view(0, w.size());
 
         // A_block = A_block - (v_view * w_view) * tau[j];
@@ -210,7 +226,7 @@ template <typename ResultType = void, Numeric T>
 
     for (size_t t = 0; t < k; ++t) {
       const size_t j = (k - 1) - t;
-      if (tau[j] == 0.0) {
+      if (tau[j] == TargetType(0)) {
         continue;
       }
 
@@ -219,7 +235,10 @@ template <typename ResultType = void, Numeric T>
 
       auto q_block = q_full.view(j, j, m - j, m - j);
 
-      Vector<TargetType> w = kernels::gemv(kernels::OP::TRANS, q_block, v_view);
+      Vector<TargetType> w = kernels::gemv(kernels::OP::CONJTRANS, q_block, v_view);
+      for (size_t e = 0; e < w.size(); ++e) {
+        w[e] = conj_if_complex(w[e]);
+      }
 
       kernels::ger(q_block, v_view, w.view(0, w.size()), -tau[j]);
     }

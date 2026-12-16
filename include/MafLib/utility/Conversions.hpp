@@ -15,7 +15,7 @@ namespace maf::util {
  */
 template <Numeric T>
 using float_promote_t =
-    std::conditional_t<std::is_floating_point_v<T>, T,
+    std::conditional_t<FloatingOrComplex<T>, T,
                        std::conditional_t<(sizeof(T) <= sizeof(float)), float, double>>;
 
 /** @brief Promotes any integral input type to double for LAPACK work.
@@ -25,7 +25,7 @@ using float_promote_t =
  *  every integral input.
  */
 template <Numeric T>
-using double_promote_t = std::conditional_t<std::is_floating_point_v<T>, T, double>;
+using double_promote_t = std::conditional_t<FloatingOrComplex<T>, T, double>;
 
 /** @brief Promotes an integral input type to float for LAPACK work. */
 template <typename To, typename From>

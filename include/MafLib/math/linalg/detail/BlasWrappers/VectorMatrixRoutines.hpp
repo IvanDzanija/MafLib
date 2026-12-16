@@ -103,6 +103,100 @@ inline void dger(size_t rows, size_t cols, double alpha, const double *x, size_t
              static_cast<int>(ldc));
 }
 
+/** @brief y = A * x (complex<float>). */
+inline void cgemvm(size_t rows, size_t cols, const std::complex<float> *a,
+                   const std::complex<float> *x, size_t incx, std::complex<float> *y,
+                   size_t lda) {
+  const std::complex<float> alpha{1.0F, 0.0F};
+  const std::complex<float> beta{0.0F, 0.0F};
+  cblas_cgemv(CblasRowMajor, CblasNoTrans, static_cast<__LAPACK_int>(rows),
+              static_cast<__LAPACK_int>(cols), &alpha, a,
+              static_cast<__LAPACK_int>(lda), x, static_cast<__LAPACK_int>(incx), &beta,
+              y, 1);
+}
+
+/** @brief y = A * x (complex<double>). */
+inline void zgemvm(size_t rows, size_t cols, const std::complex<double> *a,
+                   const std::complex<double> *x, size_t incx, std::complex<double> *y,
+                   size_t lda) {
+  const std::complex<double> alpha{1.0, 0.0};
+  const std::complex<double> beta{0.0, 0.0};
+  cblas_zgemv(CblasRowMajor, CblasNoTrans, static_cast<__LAPACK_int>(rows),
+              static_cast<__LAPACK_int>(cols), &alpha, a,
+              static_cast<__LAPACK_int>(lda), x, static_cast<__LAPACK_int>(incx), &beta,
+              y, 1);
+}
+
+/** @brief y = x^T * A (complex<float>, plain transpose, no conjugation). */
+inline void cgevmm(size_t rows, size_t cols, const std::complex<float> *a,
+                   const std::complex<float> *x, size_t incx, std::complex<float> *y,
+                   size_t lda) {
+  const std::complex<float> alpha{1.0F, 0.0F};
+  const std::complex<float> beta{0.0F, 0.0F};
+  cblas_cgemv(CblasRowMajor, CblasTrans, static_cast<__LAPACK_int>(rows),
+              static_cast<__LAPACK_int>(cols), &alpha, a,
+              static_cast<__LAPACK_int>(lda), x, static_cast<__LAPACK_int>(incx), &beta,
+              y, 1);
+}
+
+/** @brief y = x^T * A (complex<double>, plain transpose, no conjugation). */
+inline void zgevmm(size_t rows, size_t cols, const std::complex<double> *a,
+                   const std::complex<double> *x, size_t incx, std::complex<double> *y,
+                   size_t lda) {
+  const std::complex<double> alpha{1.0, 0.0};
+  const std::complex<double> beta{0.0, 0.0};
+  cblas_zgemv(CblasRowMajor, CblasTrans, static_cast<__LAPACK_int>(rows),
+              static_cast<__LAPACK_int>(cols), &alpha, a,
+              static_cast<__LAPACK_int>(lda), x, static_cast<__LAPACK_int>(incx), &beta,
+              y, 1);
+}
+
+/** @brief y = x^H * A (complex<float>, conjugate transpose). */
+inline void cgemv_conjtrans(size_t rows, size_t cols, const std::complex<float> *a,
+                            const std::complex<float> *x, size_t incx,
+                            std::complex<float> *y, size_t lda) {
+  const std::complex<float> alpha{1.0F, 0.0F};
+  const std::complex<float> beta{0.0F, 0.0F};
+  cblas_cgemv(CblasRowMajor, CblasConjTrans, static_cast<__LAPACK_int>(rows),
+              static_cast<__LAPACK_int>(cols), &alpha, a,
+              static_cast<__LAPACK_int>(lda), x, static_cast<__LAPACK_int>(incx), &beta,
+              y, 1);
+}
+
+/** @brief y = x^H * A (complex<double>, conjugate transpose). */
+inline void zgemv_conjtrans(size_t rows, size_t cols, const std::complex<double> *a,
+                            const std::complex<double> *x, size_t incx,
+                            std::complex<double> *y, size_t lda) {
+  const std::complex<double> alpha{1.0, 0.0};
+  const std::complex<double> beta{0.0, 0.0};
+  cblas_zgemv(CblasRowMajor, CblasConjTrans, static_cast<__LAPACK_int>(rows),
+              static_cast<__LAPACK_int>(cols), &alpha, a,
+              static_cast<__LAPACK_int>(lda), x, static_cast<__LAPACK_int>(incx), &beta,
+              y, 1);
+}
+
+/** @brief A += alpha * x y^T (complex<float>, no conjugation). */
+inline void cgeru(size_t rows, size_t cols, std::complex<float> alpha,
+                  const std::complex<float> *x, size_t incx,
+                  const std::complex<float> *y, size_t incy, std::complex<float> *a,
+                  size_t ldc) {
+  cblas_cgeru(CblasRowMajor, static_cast<__LAPACK_int>(rows),
+              static_cast<__LAPACK_int>(cols), &alpha, x,
+              static_cast<__LAPACK_int>(incx), y, static_cast<__LAPACK_int>(incy), a,
+              static_cast<__LAPACK_int>(ldc));
+}
+
+/** @brief A += alpha * x y^T (complex<double>, no conjugation). */
+inline void zgeru(size_t rows, size_t cols, std::complex<double> alpha,
+                  const std::complex<double> *x, size_t incx,
+                  const std::complex<double> *y, size_t incy, std::complex<double> *a,
+                  size_t ldc) {
+  cblas_zgeru(CblasRowMajor, static_cast<__LAPACK_int>(rows),
+              static_cast<__LAPACK_int>(cols), &alpha, x,
+              static_cast<__LAPACK_int>(incx), y, static_cast<__LAPACK_int>(incy), a,
+              static_cast<__LAPACK_int>(ldc));
+}
+
 }  // namespace maf::math::acc
 #elifdef OPENBLAS_AVAILABLE
 namespace maf::math::oblas {
@@ -180,6 +274,90 @@ inline void dger(size_t rows, size_t cols, double alpha, const double *x, size_t
   cblas_dger(CblasRowMajor, static_cast<int>(rows), static_cast<int>(cols), alpha, x,
              static_cast<int>(incx), y, static_cast<int>(incy), a,
              static_cast<int>(ldc));
+}
+
+/** @brief y = A * x (complex<float>). */
+inline void cgemvm(size_t rows, size_t cols, const std::complex<float> *a,
+                   const std::complex<float> *x, size_t incx, std::complex<float> *y,
+                   size_t lda) {
+  const std::complex<float> alpha{1.0F, 0.0F};
+  const std::complex<float> beta{0.0F, 0.0F};
+  cblas_cgemv(CblasRowMajor, CblasNoTrans, static_cast<int>(rows),
+              static_cast<int>(cols), &alpha, a, static_cast<int>(lda), x,
+              static_cast<int>(incx), &beta, y, 1);
+}
+
+/** @brief y = A * x (complex<double>). */
+inline void zgemvm(size_t rows, size_t cols, const std::complex<double> *a,
+                   const std::complex<double> *x, size_t incx, std::complex<double> *y,
+                   size_t lda) {
+  const std::complex<double> alpha{1.0, 0.0};
+  const std::complex<double> beta{0.0, 0.0};
+  cblas_zgemv(CblasRowMajor, CblasNoTrans, static_cast<int>(rows),
+              static_cast<int>(cols), &alpha, a, static_cast<int>(lda), x,
+              static_cast<int>(incx), &beta, y, 1);
+}
+
+/** @brief y = x^T * A (complex<float>, plain transpose). */
+inline void cgevmm(size_t rows, size_t cols, const std::complex<float> *a,
+                   const std::complex<float> *x, size_t incx, std::complex<float> *y,
+                   size_t lda) {
+  const std::complex<float> alpha{1.0F, 0.0F};
+  const std::complex<float> beta{0.0F, 0.0F};
+  cblas_cgemv(CblasRowMajor, CblasTrans, static_cast<int>(rows), static_cast<int>(cols),
+              &alpha, a, static_cast<int>(lda), x, static_cast<int>(incx), &beta, y, 1);
+}
+
+/** @brief y = x^T * A (complex<double>, plain transpose). */
+inline void zgevmm(size_t rows, size_t cols, const std::complex<double> *a,
+                   const std::complex<double> *x, size_t incx, std::complex<double> *y,
+                   size_t lda) {
+  const std::complex<double> alpha{1.0, 0.0};
+  const std::complex<double> beta{0.0, 0.0};
+  cblas_zgemv(CblasRowMajor, CblasTrans, static_cast<int>(rows), static_cast<int>(cols),
+              &alpha, a, static_cast<int>(lda), x, static_cast<int>(incx), &beta, y, 1);
+}
+
+/** @brief y = x^H * A (complex<float>, conjugate transpose). */
+inline void cgemv_conjtrans(size_t rows, size_t cols, const std::complex<float> *a,
+                            const std::complex<float> *x, size_t incx,
+                            std::complex<float> *y, size_t lda) {
+  const std::complex<float> alpha{1.0F, 0.0F};
+  const std::complex<float> beta{0.0F, 0.0F};
+  cblas_cgemv(CblasRowMajor, CblasConjTrans, static_cast<int>(rows),
+              static_cast<int>(cols), &alpha, a, static_cast<int>(lda), x,
+              static_cast<int>(incx), &beta, y, 1);
+}
+
+/** @brief y = x^H * A (complex<double>, conjugate transpose). */
+inline void zgemv_conjtrans(size_t rows, size_t cols, const std::complex<double> *a,
+                            const std::complex<double> *x, size_t incx,
+                            std::complex<double> *y, size_t lda) {
+  const std::complex<double> alpha{1.0, 0.0};
+  const std::complex<double> beta{0.0, 0.0};
+  cblas_zgemv(CblasRowMajor, CblasConjTrans, static_cast<int>(rows),
+              static_cast<int>(cols), &alpha, a, static_cast<int>(lda), x,
+              static_cast<int>(incx), &beta, y, 1);
+}
+
+/** @brief A += alpha * x y^T (complex<float>, no conjugation). */
+inline void cgeru(size_t rows, size_t cols, std::complex<float> alpha,
+                  const std::complex<float> *x, size_t incx,
+                  const std::complex<float> *y, size_t incy, std::complex<float> *a,
+                  size_t ldc) {
+  cblas_cgeru(CblasRowMajor, static_cast<int>(rows), static_cast<int>(cols), &alpha, x,
+              static_cast<int>(incx), y, static_cast<int>(incy), a,
+              static_cast<int>(ldc));
+}
+
+/** @brief A += alpha * x y^T (complex<double>, no conjugation). */
+inline void zgeru(size_t rows, size_t cols, std::complex<double> alpha,
+                  const std::complex<double> *x, size_t incx,
+                  const std::complex<double> *y, size_t incy, std::complex<double> *a,
+                  size_t ldc) {
+  cblas_zgeru(CblasRowMajor, static_cast<int>(rows), static_cast<int>(cols), &alpha, x,
+              static_cast<int>(incx), y, static_cast<int>(incy), a,
+              static_cast<int>(ldc));
 }
 
 }  // namespace maf::math::oblas

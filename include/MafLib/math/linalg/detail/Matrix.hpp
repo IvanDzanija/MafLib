@@ -410,6 +410,21 @@ class Matrix {
     return true;
   }
 
+  /** @brief Checks if the matrix is Hermitian (A == A^H, conjugate transpose). */
+  [[nodiscard]] constexpr bool is_hermitian() const {
+    if (!is_square()) {
+      return false;
+    }
+    for (size_t i = 0; i < _rows; ++i) {
+      for (size_t j = i; j < _cols; ++j) {
+        if (!is_close(at(i, j), conj_if_complex(at(j, i)))) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
   /** @brief Checks if the matrix is upper triangular */
   [[nodiscard]] constexpr bool is_upper_triangular() const {
     if (!is_square()) {
@@ -542,8 +557,8 @@ class Matrix {
 
   /**
    * @brief Performs an in-place transpose of the matrix.
-   * @details Calls `transposed()` and moves the result back into this matrix.
-   * @throws std::invalid_argument if the matrix is not square.
+   * @details Square matrices use a blocked in-place swap; rectangular
+   * matrices use the out-of-place `transposed()` and move it back.
    */
   void transpose() {
 #ifdef BLAS_AVAILABLE
@@ -553,6 +568,14 @@ class Matrix {
       return;
     }
 #endif
+    if (!is_square()) {
+      // The in-place swap below is only a correct transpose for square
+      // matrices; rectangular shapes need the out-of-place version (the
+      // row-major index mapping changes with the dimensions).
+      Matrix<T> temp = this->transposed();
+      *this = std::move(temp);
+      return;
+    }
 #pragma omp parallel for schedule(static) default(none)
     for (size_t i = 0; i < _rows; i += BLOCK_SIZE) {
       for (size_t j = i; j < _cols; j += BLOCK_SIZE) {
@@ -601,6 +624,19 @@ class Matrix {
     return result;
   }
 
+  /** @brief Creates a new matrix with every element conjugated. */
+  [[nodiscard]] Matrix<T> conjugated() const {
+    Matrix<T> result(_rows, _cols);
+    omp_loop(_data.size(),
+             [&](size_t i) { result.data()[i] = conj_if_complex(_data[i]); });
+    return result;
+  }
+
+  /** @brief Creates the conjugate transpose (adjoint/Hermitian transpose) A^H. */
+  [[nodiscard]] Matrix<T> conjugate_transposed() const {
+    return transposed().conjugated();
+  }
+
   template <bool is_spd = false>
   [[nodiscard]] auto determinant() const {
     if (!is_square()) {
@@ -617,7 +653,8 @@ class Matrix {
       for (size_t i = 0; i < _rows; ++i) {
         det *= chol_res.at(i, i);
       }
-      return det * det;
+      // det(A) = det(L) * det(L^H) = det(L) * conj(det(L)) (real for Hermitian PD).
+      return det * conj_if_complex(det);
     } else {
       // res = det(U) * det(P), det(L) = 1
       auto plu_res = plu(*this);
@@ -851,6 +888,16 @@ class Matrix {
       std::vector<double> b_converted;
       blas::dgemm(a_rows, b_cols, a_cols, util::to_pointer(a_converted, _data),
                   util::to_pointer(b_converted, other.data_vector()), c_data);
+    } else if constexpr (std::is_same_v<R, std::complex<float>>) {
+      std::vector<std::complex<float>> a_converted;
+      std::vector<std::complex<float>> b_converted;
+      blas::cgemm(a_rows, b_cols, a_cols, util::to_pointer(a_converted, _data),
+                  util::to_pointer(b_converted, other.data_vector()), c_data);
+    } else if constexpr (std::is_same_v<R, std::complex<double>>) {
+      std::vector<std::complex<double>> a_converted;
+      std::vector<std::complex<double>> b_converted;
+      blas::zgemm(a_rows, b_cols, a_cols, util::to_pointer(a_converted, _data),
+                  util::to_pointer(b_converted, other.data_vector()), c_data);
     } else {
       // Integer types - use fallback
       _gemm(a_data, b_data, c_data, a_rows, a_cols, b_cols);
@@ -936,6 +983,22 @@ class Matrix {
       Vector<double> result(_rows, Orientation::COLUMN);
       blas::dgemvm(_rows, _cols, a_ptr, v_ptr, 1, result.data(), _cols);
       return result;
+    } else if constexpr (std::is_same_v<R, std::complex<float>>) {
+      std::vector<std::complex<float>> a_converted;
+      std::vector<std::complex<float>> v_converted;
+      const auto *a_ptr = util::to_pointer(a_converted, _data);
+      const auto *v_ptr = util::to_pointer(v_converted, other.data_vector());
+      Vector<std::complex<float>> result(_rows, Orientation::COLUMN);
+      blas::cgemvm(_rows, _cols, a_ptr, v_ptr, 1, result.data(), _cols);
+      return result;
+    } else if constexpr (std::is_same_v<R, std::complex<double>>) {
+      std::vector<std::complex<double>> a_converted;
+      std::vector<std::complex<double>> v_converted;
+      const auto *a_ptr = util::to_pointer(a_converted, _data);
+      const auto *v_ptr = util::to_pointer(v_converted, other.data_vector());
+      Vector<std::complex<double>> result(_rows, Orientation::COLUMN);
+      blas::zgemvm(_rows, _cols, a_ptr, v_ptr, 1, result.data(), _cols);
+      return result;
     }
 #endif
     Vector<R> result(_rows, std::vector<R>(_rows, R(0)), Orientation::COLUMN);
@@ -1000,7 +1063,7 @@ class Matrix {
    * @details Sets floating point precision for readability.
    */
   void print() const {
-    if constexpr (std::is_floating_point_v<T>) {
+    if constexpr (FloatingOrComplex<T>) {
       std::cout << std::fixed << std::setprecision(FLOAT_PRECISION);
     }
     for (size_t i = 0; i < _rows; ++i) {

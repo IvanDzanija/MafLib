@@ -179,7 +179,7 @@ class EigenTests : public ITest {
         //[this] { should_decompose_symmetric_3x3_matrix(); },
         //[this] { should_decompose_identity_matrix(); },
         //[this] { should_check_repeated_eigenvalues(); },
-        [this] { should_decompose_float_symmetric_matrix(); },
+        [this] { should_decompose_symmetric_2x2_float_matrix(); },  // TODO: Testing
         // [this] { should_decompose_integer_matrix_as_double(); },
         // [this] { should_verify_trace_and_determinant_for_symmetric_matrix(); },
     };

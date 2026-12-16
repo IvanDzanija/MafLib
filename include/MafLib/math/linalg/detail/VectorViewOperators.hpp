@@ -82,13 +82,13 @@ auto operator*(const V &x, const T &y) {
 
   if constexpr (std::is_same_v<V, VectorView<V_type>> &&
                 std::is_same_v<T, VectorView<T_type>>) {
-    return kernels::dot(x, y);
+    return kernels::bilinear_dot(x, y);
   } else if constexpr (std::is_same_v<V, VectorView<V_type>>) {
-    return kernels::dot(x, y.view(0, y.size()));
+    return kernels::bilinear_dot(x, y.view(0, y.size()));
   } else if constexpr (std::is_same_v<T, VectorView<T_type>>) {
-    return kernels::dot(x.view(0, x.size()), y);
+    return kernels::bilinear_dot(x.view(0, x.size()), y);
   } else {
-    return kernels::dot(x.view(0, x.size()), y.view(0, y.size()));
+    return kernels::bilinear_dot(x.view(0, x.size()), y.view(0, y.size()));
   }
 }
 
@@ -143,15 +143,16 @@ auto outer_product(const V &x, const T &y) {
                    "product.\n";
       if (std::is_same_v<V, VectorView<V_type>> &&
           std::is_same_v<T, VectorView<T_type>>) {
-        return Matrix<R>(1, 1, {kernels::dot(x, y)});
+        return Matrix<R>(1, 1, {kernels::bilinear_dot(x, y)});
       }
       if (std::is_same_v<V, VectorView<V_type>>) {
-        return Matrix<R>(1, 1, {kernels::dot(x, y.view(0, y.size()))});
+        return Matrix<R>(1, 1, {kernels::bilinear_dot(x, y.view(0, y.size()))});
       }
       if (std::is_same_v<T, VectorView<T_type>>) {
-        return Matrix<R>(1, 1, {kernels::dot(x.view(0, x.size()), y)});
+        return Matrix<R>(1, 1, {kernels::bilinear_dot(x.view(0, x.size()), y)});
       }
-      return Matrix<R>(1, 1, {kernels::dot(x.view(0, x.size()), y.view(0, y.size()))});
+      return Matrix<R>(
+          1, 1, {kernels::bilinear_dot(x.view(0, x.size()), y.view(0, y.size()))});
   }
 }
 

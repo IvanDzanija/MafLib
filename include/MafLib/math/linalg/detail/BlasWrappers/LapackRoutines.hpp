@@ -1,7 +1,6 @@
 #ifndef MAF_BLAS_LAPACK_ROUTINES_H
 #define MAF_BLAS_LAPACK_ROUTINES_H
 
-#include <print>
 #pragma once
 #include "MafLib/main/GlobalHeader.hpp"
 #include "MafLib/math/linalg/detail/BlasWrappers/BlasWrapper.hpp"
@@ -15,13 +14,13 @@
  * and maf::math::oblas (OpenBLAS, Linux).
  */
 namespace maf::math {
-template <std::floating_point T>
+template <FloatingOrComplex T>
 struct QRResult;  // Defined in QR.hpp
-template <std::floating_point T>
+template <FloatingOrComplex T>
 struct PLUResult;  // Defined in PLU.hpp
-template <std::floating_point T>
+template <FloatingOrComplex T>
 struct EigenPair;  // Defined in Eigen.hpp
-template <std::floating_point T>
+template <FloatingOrComplex T>
 using EigenResult = std::vector<EigenPair<T>>;  // Defined in Eigen.hpp
 
 namespace detail {
@@ -94,19 +93,33 @@ template <typename DataType, Numeric T>
 
   __LAPACK_int info{0};
   __LAPACK_int lwork{-1};
-  DataType wq{0};
+  DataType wq{
+      0};  // for complex drivers the query writes WORK(1); size is its real part
   if constexpr (std::is_same_v<DataType, float>) {
     sgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), &wq, &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), &wq, &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), &wq, &lwork, &info);
   } else {
     dgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), &wq, &lwork, &info);
   }
 
-  static constexpr DataType ONE{1.0};
-  lwork = static_cast<__LAPACK_int>(std::max(ONE, std::ceil(wq)));
+  double wq_real;
+  if constexpr (is_complex_v<DataType>) {
+    wq_real = static_cast<double>(wq.real());
+  } else {
+    wq_real = static_cast<double>(wq);
+  }
+  lwork = static_cast<__LAPACK_int>(std::max<double>(1.0, std::ceil(wq_real)));
   std::vector<DataType> work(static_cast<size_t>(lwork));
 
   if constexpr (std::is_same_v<DataType, float>) {
     sgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
   } else {
     dgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
   }
@@ -141,16 +154,28 @@ template <typename DataType, Numeric T>
   wq = 0;
   if constexpr (std::is_same_v<DataType, float>) {
     sorgqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), &wq, &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cungqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), &wq, &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zungqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), &wq, &lwork, &info);
   } else {
     dorgqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), &wq, &lwork, &info);
   }
 
-  lwork = static_cast<__LAPACK_int>(
-      std::max<double>(1.0, std::ceil(static_cast<double>(wq))));
+  if constexpr (is_complex_v<DataType>) {
+    wq_real = static_cast<double>(wq.real());
+  } else {
+    wq_real = static_cast<double>(wq);
+  }
+  lwork = static_cast<__LAPACK_int>(std::max<double>(1.0, std::ceil(wq_real)));
   work.assign(static_cast<size_t>(lwork), DataType(0));
 
   if constexpr (std::is_same_v<DataType, float>) {
     sorgqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cungqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zungqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
   } else {
     dorgqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
   }
@@ -190,6 +215,10 @@ template <typename DataType, Numeric T>
   __LAPACK_int info = 0;
   if constexpr (std::is_same_v<DataType, float>) {
     sgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
   } else {
     dgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
   }
@@ -245,6 +274,10 @@ template <typename DataType, Numeric T>
   __LAPACK_int info = 0;
   if constexpr (std::is_same_v<DataType, float>) {
     spotrf_(&uplo, &nn, a, &nn, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cpotrf_(&uplo, &nn, a, &nn, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zpotrf_(&uplo, &nn, a, &nn, &info);
   } else {
     dpotrf_(&uplo, &nn, a, &nn, &info);
   }
@@ -272,55 +305,90 @@ template <typename DataType, Numeric T>
   auto a_lap = detail::_get_working_lapack_matrix<DataType>(a_matrix);
   auto *a = a_lap.data();
 
-  static constexpr char JOBVL = 'N';
-  static constexpr char JOBVR = 'V';
   auto nn = static_cast<__LAPACK_int>(n);
-  std::vector<DataType> wr(n);
-  std::vector<DataType> wi(n);
-  Matrix<DataType> e_vcs(n, n);
-  Matrix<DataType> vl_dummy(n, n);  // Accelerate dereferences VL even with jobvl='N'
-  __LAPACK_int info{0};
-  __LAPACK_int lwork{-1};
-  DataType wq{0};
-  if constexpr (std::is_same_v<DataType, float>) {
-    sgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
-           e_vcs.data(), &nn, &wq, &lwork, &info);
-  } else {
-    dgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
-           e_vcs.data(), &nn, &wq, &lwork, &info);
-  }
-
-  static constexpr DataType ONE{1.0};
-  lwork = static_cast<__LAPACK_int>(std::max(ONE, std::ceil(wq)));
-  std::vector<DataType> work(static_cast<size_t>(lwork));
-
-  if constexpr (std::is_same_v<DataType, float>) {
-    sgeev_(&JOBVL, &JOBVL, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
-           e_vcs.data(), &nn, work.data(), &lwork, &info);
-  } else {
-    dgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
-           e_vcs.data(), &nn, work.data(), &lwork, &info);
-  }
-
-  if (info != 0) {
-    throw std::runtime_error("Accelerate/LAPACK geev failed");
-  }
-
-  EigenResult<DataType> result(n);
-
-  for (size_t i = 0; i < n; ++i) {
-    std::span row_span = e_vcs.row_span(i);
-    DataType value = wr[i];
-    if (wi[i] != 0) {
-      std::cout << "Eigen value is complex\n";
+  if constexpr (is_complex_v<DataType>) {
+    // Complex geev: complex eigenvalues W, real workspace RWORK(2*N).
+    static constexpr char JOBVL = 'N';
+    static constexpr char JOBVR = 'V';
+    using S = scalar_type_t<DataType>;
+    std::vector<DataType> w(n);
+    std::vector<S> rwork(2 * n);
+    Matrix<DataType> e_vcs(n, n);
+    Matrix<DataType> vl_dummy(n, n);  // Accelerate dereferences VL even with jobvl='N'
+    __LAPACK_int info{0};
+    __LAPACK_int lwork{-1};
+    DataType wq{0};
+    if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+      cgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
+             &nn, &wq, &lwork, rwork.data(), &info);
+    } else {
+      zgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
+             &nn, &wq, &lwork, rwork.data(), &info);
     }
-    Vector<DataType> eigenvector(row_span.size(), row_span.data());
-    std::println("Eigen value: {}", value);
-    std::println("Eigen vector: ");
-    eigenvector.print();
-    result[i] = {std::move(eigenvector), std::move(value)};
-  }
-  return result;
+    const double wq_real = static_cast<double>(wq.real());
+    lwork = static_cast<__LAPACK_int>(std::max<double>(1.0, std::ceil(wq_real)));
+    std::vector<DataType> work(static_cast<size_t>(lwork));
+    if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+      cgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
+             &nn, work.data(), &lwork, rwork.data(), &info);
+    } else {
+      zgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
+             &nn, work.data(), &lwork, rwork.data(), &info);
+    }
+    if (info != 0) {
+      throw std::runtime_error("Accelerate/LAPACK geev failed");
+    }
+    EigenResult<DataType> result(n);
+    for (size_t i = 0; i < n; ++i) {
+      std::span row_span = e_vcs.row_span(i);
+      Vector<DataType> eigenvector(row_span.size(), row_span.data());
+      result[i] = {std::move(eigenvector), w[i]};
+    }
+    return result;
+  } else {
+    static constexpr char JOBVL = 'N';
+    static constexpr char JOBVR = 'V';
+    std::vector<DataType> wr(n);
+    std::vector<DataType> wi(n);
+    Matrix<DataType> e_vcs(n, n);
+    Matrix<DataType> vl_dummy(n, n);  // Accelerate dereferences VL even with jobvl='N'
+    __LAPACK_int info{0};
+    __LAPACK_int lwork{-1};
+    DataType wq{0};
+    if constexpr (std::is_same_v<DataType, float>) {
+      sgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+             e_vcs.data(), &nn, &wq, &lwork, &info);
+    } else {
+      dgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+             e_vcs.data(), &nn, &wq, &lwork, &info);
+    }
+
+    static constexpr DataType ONE{1.0};
+    lwork = static_cast<__LAPACK_int>(std::max(ONE, std::ceil(wq)));
+    std::vector<DataType> work(static_cast<size_t>(lwork));
+
+    if constexpr (std::is_same_v<DataType, float>) {
+      sgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+             e_vcs.data(), &nn, work.data(), &lwork, &info);
+    } else {
+      dgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+             e_vcs.data(), &nn, work.data(), &lwork, &info);
+    }
+
+    if (info != 0) {
+      throw std::runtime_error("Accelerate/LAPACK geev failed");
+    }
+
+    EigenResult<DataType> result(n);
+
+    for (size_t i = 0; i < n; ++i) {
+      std::span row_span = e_vcs.row_span(i);
+      DataType value = wr[i];
+      Vector<DataType> eigenvector(row_span.size(), row_span.data());
+      result[i] = {std::move(eigenvector), value};
+    }
+    return result;
+  }  // else (real)
 }
 
 }  // namespace maf::math::acc
@@ -335,12 +403,41 @@ void sorgqr_(int *m, int *n, int *k, float *a, int *lda, float *tau, float *work
              int *lwork, int *info);
 void dorgqr_(int *m, int *n, int *k, double *a, int *lda, double *tau, double *work,
              int *lwork, int *info);
+void cgeqrf_(int *m, int *n, std::complex<float> *a, int *lda, std::complex<float> *tau,
+             std::complex<float> *work, int *lwork, int *info);
+void zgeqrf_(int *m, int *n, std::complex<double> *a, int *lda,
+             std::complex<double> *tau, std::complex<double> *work, int *lwork,
+             int *info);
+void cungqr_(int *m, int *n, int *k, std::complex<float> *a, int *lda,
+             std::complex<float> *tau, std::complex<float> *work, int *lwork,
+             int *info);
+void zungqr_(int *m, int *n, int *k, std::complex<double> *a, int *lda,
+             std::complex<double> *tau, std::complex<double> *work, int *lwork,
+             int *info);
 void sgetrf_(int *m, int *n, float *a, int *lda, int *ipiv, int *info);
 void dgetrf_(int *m, int *n, double *a, int *lda, int *ipiv, int *info);
+void cgetrf_(int *m, int *n, std::complex<float> *a, int *lda, int *ipiv, int *info);
+void zgetrf_(int *m, int *n, std::complex<double> *a, int *lda, int *ipiv, int *info);
 void spotrf_(const char *uplo, int *n, float *a, int *lda, int *info);
 void dpotrf_(const char *uplo, int *n, double *a, int *lda, int *info);
+void cpotrf_(const char *uplo, int *n, std::complex<float> *a, int *lda, int *info);
+void zpotrf_(const char *uplo, int *n, std::complex<double> *a, int *lda, int *info);
 void slarfg_(const int *, float *, float *, const int *, float *);
 void dlarfg_(const int *, double *, double *, const int *, double *);
+void sgeev_(const char *jobvl, const char *jobvr, const int *n, float *a,
+            const int *lda, float *wr, float *wi, float *vl, const int *ldvl, float *vr,
+            const int *ldvr, float *work, const int *lwork, int *info);
+void dgeev_(const char *jobvl, const char *jobvr, const int *n, double *a,
+            const int *lda, double *wr, double *wi, double *vl, const int *ldvl,
+            double *vr, const int *ldvr, double *work, const int *lwork, int *info);
+void cgeev_(const char *jobvl, const char *jobvr, const int *n, std::complex<float> *a,
+            const int *lda, std::complex<float> *w, std::complex<float> *vl,
+            const int *ldvl, std::complex<float> *vr, const int *ldvr,
+            std::complex<float> *work, const int *lwork, float *rwork, int *info);
+void zgeev_(const char *jobvl, const char *jobvr, const int *n, std::complex<double> *a,
+            const int *lda, std::complex<double> *w, std::complex<double> *vl,
+            const int *ldvl, std::complex<double> *vr, const int *ldvr,
+            std::complex<double> *work, const int *lwork, double *rwork, int *info);
 }
 
 namespace maf::math::oblas {
@@ -404,17 +501,32 @@ template <typename DataType, Numeric T>
 
   int info = 0;
   int lwork = -1;
-  DataType wq = 0;
+  DataType wq =
+      0;  // for complex drivers the query writes WORK(1); size is its real part
   if constexpr (std::is_same_v<DataType, float>) {
     sgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), &wq, &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), &wq, &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), &wq, &lwork, &info);
   } else {
     dgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), &wq, &lwork, &info);
   }
-  lwork = static_cast<int>(std::max<double>(1.0, std::ceil(static_cast<double>(wq))));
+  double wq_real;
+  if constexpr (is_complex_v<DataType>) {
+    wq_real = static_cast<double>(wq.real());
+  } else {
+    wq_real = static_cast<double>(wq);
+  }
+  lwork = static_cast<int>(std::max<double>(1.0, std::ceil(wq_real)));
   std::vector<DataType> work(static_cast<size_t>(lwork));
 
   if constexpr (std::is_same_v<DataType, float>) {
     sgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
   } else {
     dgeqrf_(&mm, &nn, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
   }
@@ -450,14 +562,27 @@ template <typename DataType, Numeric T>
   wq = 0;
   if constexpr (std::is_same_v<DataType, float>) {
     sorgqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), &wq, &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cungqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), &wq, &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zungqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), &wq, &lwork, &info);
   } else {
     dorgqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), &wq, &lwork, &info);
   }
-  lwork = static_cast<int>(std::max<double>(1.0, std::ceil(static_cast<double>(wq))));
+  if constexpr (is_complex_v<DataType>) {
+    wq_real = static_cast<double>(wq.real());
+  } else {
+    wq_real = static_cast<double>(wq);
+  }
+  lwork = static_cast<int>(std::max<double>(1.0, std::ceil(wq_real)));
   work.assign(static_cast<size_t>(lwork), DataType(0));
 
   if constexpr (std::is_same_v<DataType, float>) {
     sorgqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cungqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zungqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
   } else {
     dorgqr_(&mm, &qcols, &kk, a, &lda, tau_lap.data(), work.data(), &lwork, &info);
   }
@@ -499,6 +624,10 @@ template <typename DataType, Numeric T>
   int info = 0;
   if constexpr (std::is_same_v<DataType, float>) {
     sgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
   } else {
     dgetrf_(&nn, &nn, a, &nn, ipiv.data(), &info);
   }
@@ -559,6 +688,10 @@ template <typename DataType, Numeric T>
   int info = 0;
   if constexpr (std::is_same_v<DataType, float>) {
     spotrf_(&uplo, &nn, a, &nn, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+    cpotrf_(&uplo, &nn, a, &nn, &info);
+  } else if constexpr (std::is_same_v<DataType, std::complex<double>>) {
+    zpotrf_(&uplo, &nn, a, &nn, &info);
   } else {
     dpotrf_(&uplo, &nn, a, &nn, &info);
   }
@@ -578,6 +711,92 @@ template <typename DataType, Numeric T>
     std::fill_n(&L.at(i, i + 1), n - i - 1, DataType(0));
   }
   return L;
+}
+
+/**
+ * @brief Computes the eigendecomposition using LAPACK (geev).
+ * @details Mirrors acc::eigen_decompose(). For real DataType the imaginary
+ * parts of eigenvalues are dropped (existing behaviour); for complex
+ * DataType eigenvalues/eigenvectors are complex.
+ */
+template <typename DataType, Numeric T>
+[[nodiscard]] auto eigen_decompose(const Matrix<T> &a_matrix) {
+  const size_t n = a_matrix.row_count();
+  auto a_lap = detail::_get_working_lapack_matrix<DataType>(a_matrix);
+  auto *a = a_lap.data();
+  auto nn = static_cast<int>(n);
+  static constexpr char JOBVL = 'N';
+  static constexpr char JOBVR = 'V';
+  int info{0};
+  int lwork{-1};
+
+  if constexpr (is_complex_v<DataType>) {
+    using S = scalar_type_t<DataType>;
+    std::vector<DataType> w(n);
+    std::vector<S> rwork(2 * n);
+    Matrix<DataType> e_vcs(n, n);
+    Matrix<DataType> vl_dummy(n, n);
+    DataType wq{0};
+    if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+      cgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
+             &nn, &wq, &lwork, rwork.data(), &info);
+    } else {
+      zgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
+             &nn, &wq, &lwork, rwork.data(), &info);
+    }
+    const double wq_real = static_cast<double>(wq.real());
+    lwork = static_cast<int>(std::max<double>(1.0, std::ceil(wq_real)));
+    std::vector<DataType> work(static_cast<size_t>(lwork));
+    if constexpr (std::is_same_v<DataType, std::complex<float>>) {
+      cgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
+             &nn, work.data(), &lwork, rwork.data(), &info);
+    } else {
+      zgeev_(&JOBVL, &JOBVR, &nn, a, &nn, w.data(), vl_dummy.data(), &nn, e_vcs.data(),
+             &nn, work.data(), &lwork, rwork.data(), &info);
+    }
+    if (info != 0) {
+      throw std::runtime_error("OpenBLAS/LAPACK geev failed");
+    }
+    EigenResult<DataType> result(n);
+    for (size_t i = 0; i < n; ++i) {
+      std::span row_span = e_vcs.row_span(i);
+      Vector<DataType> eigenvector(row_span.size(), row_span.data());
+      result[i] = {std::move(eigenvector), w[i]};
+    }
+    return result;
+  } else {
+    std::vector<DataType> wr(n);
+    std::vector<DataType> wi(n);
+    Matrix<DataType> e_vcs(n, n);
+    Matrix<DataType> vl_dummy(n, n);
+    DataType wq{0};
+    if constexpr (std::is_same_v<DataType, float>) {
+      sgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+             e_vcs.data(), &nn, &wq, &lwork, &info);
+    } else {
+      dgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+             e_vcs.data(), &nn, &wq, &lwork, &info);
+    }
+    lwork = static_cast<int>(std::max<double>(1.0, std::ceil(static_cast<double>(wq))));
+    std::vector<DataType> work(static_cast<size_t>(lwork));
+    if constexpr (std::is_same_v<DataType, float>) {
+      sgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+             e_vcs.data(), &nn, work.data(), &lwork, &info);
+    } else {
+      dgeev_(&JOBVL, &JOBVR, &nn, a, &nn, wr.data(), wi.data(), vl_dummy.data(), &nn,
+             e_vcs.data(), &nn, work.data(), &lwork, &info);
+    }
+    if (info != 0) {
+      throw std::runtime_error("OpenBLAS/LAPACK geev failed");
+    }
+    EigenResult<DataType> result(n);
+    for (size_t i = 0; i < n; ++i) {
+      std::span row_span = e_vcs.row_span(i);
+      Vector<DataType> eigenvector(row_span.size(), row_span.data());
+      result[i] = {std::move(eigenvector), wr[i]};
+    }
+    return result;
+  }
 }
 
 }  // namespace maf::math::oblas

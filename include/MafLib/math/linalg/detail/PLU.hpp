@@ -31,7 +31,7 @@ namespace maf::math {
  * @tparam T The floating point type of the matrix elements (e.g., float,
  * double).
  */
-template <std::floating_point T>
+template <FloatingOrComplex T>
 struct PLUResult {
   std::vector<uint32> P;  // Permutation vector
   Matrix<T> L;            // Lower triangular matrix
@@ -46,7 +46,7 @@ namespace detail {
  * Computes L and U where P * A = L * U for square matrix A.
  * Uses blocked algorithm with OpenMP parallelization.
  */
-template <std::floating_point T>
+template <FloatingOrComplex T>
 [[nodiscard]] PLUResult<T> _plu(Matrix<T> &&_U) {
   const size_t n = _U.row_count();
   std::vector<uint32> P(n);
@@ -65,17 +65,18 @@ template <std::floating_point T>
     for (size_t i = ib; i < block_end && i < n - 1; ++i) {
       // Find Pivot
       size_t pivot_row = i;
-      T max_val = std::abs(_U.at(i, i));
+      using S = scalar_type_t<T>;
+      S max_val = std::abs(_U.at(i, i));
 
       for (size_t j = i + 1; j < n; ++j) {
-        T curr_val = std::abs(_U.at(j, i));
+        S curr_val = std::abs(_U.at(j, i));
         if (curr_val > max_val) {
           max_val = curr_val;
           pivot_row = j;
         }
       }
 
-      if (is_close(max_val, static_cast<T>(0))) {
+      if (is_close(max_val, S(0))) {
         throw std::runtime_error("Matrix is singular; pivot is near zero.");
       }
 
@@ -136,7 +137,7 @@ template <std::floating_point T>
         const size_t len = target_row.size();
         for (size_t k = ib; k < block_end; ++k) {
           const T mult = L.at(i, k);
-          if (is_close(mult, static_cast<T>(0), static_cast<T>(1e-9))) {
+          if (is_close(mult, T(0), scalar_type_t<T>(1e-9))) {
             continue;
           }
           auto pivot_row = _U.row_span(k).subspan(block_end);
@@ -148,7 +149,7 @@ template <std::floating_point T>
       }
     }
   }
-  if (is_close(_U.at(n - 1, n - 1), static_cast<T>(0), 1e-9)) {
+  if (is_close(_U.at(n - 1, n - 1), T(0), scalar_type_t<T>(1e-9))) {
     throw std::runtime_error("Matrix is singular; pivot is near zero.");
   }
 
@@ -207,8 +208,8 @@ template <typename ResultType = void, Numeric T>
   using TargetType = std::conditional_t<std::is_same_v<ResultType, void>,
                                         util::float_promote_t<T>, ResultType>;
 
-  static_assert(std::is_floating_point_v<TargetType>,
-                "PLU result type must be floating point!");
+  static_assert(FloatingOrComplex<TargetType>,
+                "PLU result type must be floating point or complex!");
 
   if (!matrix.is_square()) {
     throw std::invalid_argument("Matrix must be square for PLU decomposition!");
@@ -220,7 +221,9 @@ template <typename ResultType = void, Numeric T>
 
 #ifdef BLAS_AVAILABLE
   if constexpr (std::is_same_v<TargetType, float> ||
-                std::is_same_v<TargetType, double>) {
+                std::is_same_v<TargetType, double> ||
+                std::is_same_v<TargetType, std::complex<float>> ||
+                std::is_same_v<TargetType, std::complex<double>>) {
     return blas::lu_factorize<TargetType>(matrix);
   } else
 #endif

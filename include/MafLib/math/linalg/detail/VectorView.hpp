@@ -78,7 +78,7 @@ class VectorView {
    * @details Sets floating point precision for readability.
    */
   void print() const {
-    if constexpr (std::is_floating_point_v<T>) {
+    if constexpr (FloatingOrComplex<T>) {
       std::cout << std::setprecision(FLOAT_PRECISION);
     }
     for (size_t i = 0; i < _size; i += _inc) {

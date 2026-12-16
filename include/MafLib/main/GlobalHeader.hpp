@@ -13,6 +13,7 @@
 #include <cassert>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <concepts>
 #include <cstdint>
 #include <cstring>

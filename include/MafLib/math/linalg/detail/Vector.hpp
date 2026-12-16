@@ -305,23 +305,26 @@ class Vector {
     omp_loop(_data.size(), [&](size_t i) { _data[i] = value; });
   }
 
-  /** @brief Calculates the L2 norm (Euclidean length) of the vector. */
-  [[nodiscard]] T norm() const noexcept {
-    T sum = T(0);
+  /** @brief Calculates the L2 norm (Euclidean length) of the vector.
+   * @details For complex vectors this is sqrt(sum |x_i|^2) and the result
+   * is the real scalar type. */
+  [[nodiscard]] scalar_type_t<T> norm() const noexcept {
+    using S = scalar_type_t<T>;
+    S sum = S(0);
 
-    omp_loop_reduce(_data.size(), sum, [&](size_t i) { sum += _data[i] * _data[i]; });
+    omp_loop_reduce(_data.size(), sum, [&](size_t i) { sum += norm_sq(_data[i]); });
 
     return std::sqrt(sum);
   }
 
   /** @brief Normalizes the vector in-place (divides by its L2 norm). */
   void normalize() {
-    T norm = this->norm();
-    if (is_close(norm, 0)) {
+    auto norm = this->norm();
+    if (is_close(norm, scalar_type_t<T>(0))) {
       throw std::invalid_argument("Vector norm is close to 0!");
     }
 
-    T norm_inv = T(1) / norm;
+    scalar_type_t<T> norm_inv = scalar_type_t<T>(1) / norm;
 
     omp_loop(_data.size(), [&](size_t i) { _data[i] *= norm_inv; });
   }
@@ -585,18 +588,39 @@ class Vector {
       return blas::ddot(size(), _data.data(), 1, other.data(), 1);
     } else if constexpr (std::is_same_v<T, float> && std::is_same_v<U, float>) {
       return blas::sdot(size(), _data.data(), 1, other.data(), 1);
+    } else if constexpr (std::is_same_v<T, std::complex<float>> &&
+                         std::is_same_v<U, std::complex<float>>) {
+      return blas::cdotc(size(), _data.data(), 1, other.data(), 1);
+    } else if constexpr (std::is_same_v<T, std::complex<double>> &&
+                         std::is_same_v<U, std::complex<double>>) {
+      return blas::zdotc(size(), _data.data(), 1, other.data(), 1);
     }
 #endif
+    return _dot_impl(other, /*conjugate_first=*/true);
+  }
 
-    using R = std::common_type_t<T, U>;
-
-    R result(0);
-
-    omp_loop_reduce(size(), result, [&](size_t i) {
-      result += static_cast<R>(_data[i]) * static_cast<R>(other[i]);
-    });
-
-    return result;
+  /** @brief Bilinear product sum(x_i * y_i) with NO conjugation.
+   * @details This is the (1xN)*(Nx1) matrix product; for complex vectors it
+   * differs from the Hermitian inner product dot_product(). */
+  template <Numeric U>
+  [[nodiscard]] auto bilinear_dot_product(const Vector<U> &other) const {
+    if (size() != other.size()) {
+      throw std::invalid_argument("Vectors must be of same size!");
+    }
+#ifdef BLAS_AVAILABLE
+    if constexpr (std::is_same_v<T, double> && std::is_same_v<U, double>) {
+      return blas::ddot(size(), _data.data(), 1, other.data(), 1);
+    } else if constexpr (std::is_same_v<T, float> && std::is_same_v<U, float>) {
+      return blas::sdot(size(), _data.data(), 1, other.data(), 1);
+    } else if constexpr (std::is_same_v<T, std::complex<float>> &&
+                         std::is_same_v<U, std::complex<float>>) {
+      return blas::cdotu(size(), _data.data(), 1, other.data(), 1);
+    } else if constexpr (std::is_same_v<T, std::complex<double>> &&
+                         std::is_same_v<U, std::complex<double>>) {
+      return blas::zdotu(size(), _data.data(), 1, other.data(), 1);
+    }
+#endif
+    return _dot_impl(other, /*conjugate_first=*/false);
   }
 
   /**
@@ -642,7 +666,7 @@ class Vector {
         std::cout << "This results in a 1x1 matrix. Consider using vector dot "
                      "product.\n";
 
-        return Matrix<R>(1, 1, {dot_product(other)});
+        return Matrix<R>(1, 1, {bilinear_dot_product(other)});
     }
   }
 
@@ -665,7 +689,8 @@ class Vector {
           "product, use the dot_product() method which does not require specific "
           "orientations.");
     }
-    return dot_product(other);
+    // Matrix product (1xN)*(Nx1): bilinear, no conjugation (unlike dot_product).
+    return bilinear_dot_product(other);
   }
 
   /**
@@ -711,6 +736,22 @@ class Vector {
       const double *v_ptr = util::to_pointer(v_converted, _data);
       Vector<double> result(r, Orientation::ROW);
       blas::dgevmm(m, r, m_ptr, v_ptr, 1, result.data(), r);
+      return result;
+    } else if constexpr (std::is_same_v<R, std::complex<float>>) {
+      std::vector<std::complex<float>> m_converted;
+      std::vector<std::complex<float>> v_converted;
+      const auto *m_ptr = util::to_pointer(m_converted, other.data_vector());
+      const auto *v_ptr = util::to_pointer(v_converted, _data);
+      Vector<std::complex<float>> result(r, Orientation::ROW);
+      blas::cgevmm(m, r, m_ptr, v_ptr, 1, result.data(), r);
+      return result;
+    } else if constexpr (std::is_same_v<R, std::complex<double>>) {
+      std::vector<std::complex<double>> m_converted;
+      std::vector<std::complex<double>> v_converted;
+      const auto *m_ptr = util::to_pointer(m_converted, other.data_vector());
+      const auto *v_ptr = util::to_pointer(v_converted, _data);
+      Vector<std::complex<double>> result(r, Orientation::ROW);
+      blas::zgevmm(m, r, m_ptr, v_ptr, 1, result.data(), r);
       return result;
     }
 #endif
@@ -779,7 +820,7 @@ class Vector {
    * @details Sets floating point precision for readability.
    */
   void print() const {
-    if constexpr (std::is_floating_point_v<T>) {
+    if constexpr (FloatingOrComplex<T>) {
       std::cout << std::setprecision(FLOAT_PRECISION);
     }
     if (_orientation == Orientation::COLUMN) {
@@ -807,6 +848,20 @@ class Vector {
    */
   void _invert_sign() {
     omp_loop(_data.size(), [&](size_t i) { _data[i] = -_data[i]; });
+  }
+
+  template <Numeric U>
+  [[nodiscard]] auto _dot_impl(const Vector<U> &other, bool conjugate_first) const {
+    using R = std::common_type_t<T, U>;
+    R result(0);
+    omp_loop_reduce(size(), result, [&](size_t i) {
+      R lhs = static_cast<R>(_data[i]);
+      if (conjugate_first) {
+        lhs = conj_if_complex(lhs);
+      }
+      result += lhs * static_cast<R>(other[i]);
+    });
+    return result;
   }
 };
 
