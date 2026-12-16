@@ -26,7 +26,7 @@ using EigenResult = std::vector<EigenPair<T>>;  // Defined in Eigen.hpp
 namespace detail {
 /** @brief Converts given matrix to matrix of correct type. */
 template <typename DataType, typename T>
-constexpr auto _get_working_lapack_matrix(const Matrix<T> &matrix) {
+constexpr auto get_working_lapack_matrix(const Matrix<T> &matrix) {
   Matrix<DataType> lap(matrix);
   lap.transpose();
   return lap;
@@ -81,7 +81,7 @@ template <typename DataType, Numeric T>
   // Smaller dimension determines number of reflectors
   const size_t k = std::min(m, n);
 
-  auto a_lap = detail::_get_working_lapack_matrix<DataType>(a_matrix);
+  auto a_lap = detail::get_working_lapack_matrix<DataType>(a_matrix);
   auto *a = a_lap.data();
 
   auto mm = static_cast<__LAPACK_int>(m);
@@ -207,7 +207,7 @@ template <typename DataType, Numeric T>
 [[nodiscard]] PLUResult<DataType> lu_factorize(const Matrix<T> &a_matrix) {
   const size_t n = a_matrix.row_count();
 
-  auto a_lap = detail::_get_working_lapack_matrix<DataType>(a_matrix);
+  auto a_lap = detail::get_working_lapack_matrix<DataType>(a_matrix);
   auto *a = a_lap.data();
 
   auto nn = static_cast<__LAPACK_int>(n);
@@ -266,7 +266,7 @@ template <typename DataType, Numeric T>
 [[nodiscard]] Matrix<DataType> cholesky_factorize(const Matrix<T> &a_matrix) {
   const size_t n = a_matrix.row_count();
 
-  auto a_lap = detail::_get_working_lapack_matrix<DataType>(a_matrix);
+  auto a_lap = detail::get_working_lapack_matrix<DataType>(a_matrix);
   auto *a = a_lap.data();
 
   auto nn = static_cast<__LAPACK_int>(n);
@@ -302,7 +302,7 @@ template <typename DataType, Numeric T>
 template <typename DataType, Numeric T>
 [[nodiscard]] auto eigen_decompose(const Matrix<T> &a_matrix) {
   const size_t n = a_matrix.row_count();
-  auto a_lap = detail::_get_working_lapack_matrix<DataType>(a_matrix);
+  auto a_lap = detail::get_working_lapack_matrix<DataType>(a_matrix);
   auto *a = a_lap.data();
 
   auto nn = static_cast<__LAPACK_int>(n);
@@ -489,7 +489,7 @@ template <typename DataType, Numeric T>
   // Smaller dimension determines number of reflectors
   const size_t k = std::min(m, n);
 
-  auto A_lap = detail::_get_working_lapack_matrix<DataType>(A);
+  auto A_lap = detail::get_working_lapack_matrix<DataType>(A);
   auto *a = A_lap.data();
 
   auto mm = static_cast<int>(m);
@@ -616,7 +616,7 @@ template <typename DataType, Numeric T>
     throw std::invalid_argument("Matrix dimensions must be greater than zero.");
   }
 
-  auto A_lap = detail::_get_working_lapack_matrix<DataType>(A);
+  auto A_lap = detail::get_working_lapack_matrix<DataType>(A);
   auto *a = A_lap.data();
 
   auto nn = static_cast<int>(n);
@@ -680,7 +680,7 @@ template <typename DataType, Numeric T>
     throw std::invalid_argument("Matrix dimensions must be greater than zero.");
   }
 
-  auto A_lap = detail::_get_working_lapack_matrix<DataType>(A);
+  auto A_lap = detail::get_working_lapack_matrix<DataType>(A);
   auto *a = A_lap.data();
 
   auto nn = static_cast<int>(n);
@@ -722,7 +722,7 @@ template <typename DataType, Numeric T>
 template <typename DataType, Numeric T>
 [[nodiscard]] auto eigen_decompose(const Matrix<T> &a_matrix) {
   const size_t n = a_matrix.row_count();
-  auto a_lap = detail::_get_working_lapack_matrix<DataType>(a_matrix);
+  auto a_lap = detail::get_working_lapack_matrix<DataType>(a_matrix);
   auto *a = a_lap.data();
   auto nn = static_cast<int>(n);
   static constexpr char JOBVL = 'N';

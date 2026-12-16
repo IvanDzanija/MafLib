@@ -131,6 +131,94 @@ template <FloatingOrComplex T>
   return v_out;
 }
 
+/**
+ * @brief Internal implementation of QR decomposition (portable fallback).
+ * @details Computes Householder reflectors in-place on a copy of the matrix,
+ * then extracts R and builds Q from the stored reflectors. Used when no
+ * BLAS/LAPACK driver exists for T (e.g. long double, complex<long double>).
+ */
+template <FloatingOrComplex T>
+[[nodiscard]] QRResult<T> _qr_decomposition(const Matrix<T> &a, bool full_q,
+                                            bool full_r) {
+  const size_t m = a.row_count();
+  const size_t n = a.column_count();
+
+  // Smaller dimension determines number of reflectors
+  const size_t k = std::min(m, n);
+
+  Matrix<T> a_work(a);
+  std::vector<T> tau(k, T(0));
+
+  for (size_t j = 0; j < k; ++j) {
+    auto aw_view = a_work.view(0, 0, m, n);
+
+    tau[j] = householder_column(aw_view, j);
+    if (tau[j] == T(0)) {
+      continue;
+    }
+
+    Vector<T> v = load_reflector(a_work, j);
+    auto v_view = v.view(0, v.size());
+
+    if (j + 1 < n) {
+      auto a_block = a_work.view(j, j + 1, m - j, n - (j + 1));
+
+      // w = A_block^H * v, then conjugate: the update needs the row v^H * A_block,
+      // which is w^H (identical to w^T for real types).
+      Vector<T> w = kernels::gemv(kernels::OP::CONJTRANS, a_block, v_view);
+      for (size_t e = 0; e < w.size(); ++e) {
+        w[e] = conj_if_complex(w[e]);
+      }
+      auto w_view = w.view(0, w.size());
+
+      // A_block = A_block - (v_view * w_view) * tau[j];
+      kernels::ger(a_block, v_view, w_view, -tau[j]);
+    }
+  }
+
+  // Get R
+  Matrix<T> r(full_r ? m : k, n);
+  for (size_t i = 0; i < r.row_count(); ++i) {
+    for (size_t j = i; j < n; ++j) {
+      r[i, j] = a_work[i, j];
+    }
+  }
+
+  // Get Q
+  auto q_full = identity_matrix<T>(m);
+
+  for (size_t t = 0; t < k; ++t) {
+    const size_t j = (k - 1) - t;
+    if (tau[j] == T(0)) {
+      continue;
+    }
+
+    Vector<T> v = load_reflector(a_work, j);
+    auto v_view = v.view(0, v.size());
+
+    auto q_block = q_full.view(j, j, m - j, m - j);
+
+    Vector<T> w = kernels::gemv(kernels::OP::CONJTRANS, q_block, v_view);
+    for (size_t e = 0; e < w.size(); ++e) {
+      w[e] = conj_if_complex(w[e]);
+    }
+
+    kernels::ger(q_block, v_view, w.view(0, w.size()), -tau[j]);
+  }
+
+  // Thin or full Q
+  Matrix<T> q = full_q ? std::move(q_full) : Matrix<T>(m, k);
+  if (!full_q) {
+    for (size_t i = 0; i < m; ++i) {
+      for (size_t j = 0; j < k; ++j) {
+        q[i, j] = q_full[i, j];
+      }
+    }
+  }
+
+  return QRResult<T>{std::move(q), std::move(r)};
+}
+
 }  // namespace detail
 
 /**
@@ -165,9 +253,7 @@ template <typename ResultType = void, Numeric T>
   static_assert(FloatingOrComplex<TargetType>,
                 "QR result type must be floating point or complex!");
 
-  const size_t m = a.row_count();
-  const size_t n = a.column_count();
-  if (m == 0 || n == 0) {
+  if (a.row_count() == 0 || a.column_count() == 0) {
     throw std::invalid_argument("Cannot perform QR decomposition on empty matrix!");
   }
 
@@ -180,80 +266,12 @@ template <typename ResultType = void, Numeric T>
   } else
 #endif
   {
-    // Smaller dimension determines number of reflectors
-    const size_t k = std::min(m, n);
-
-    Matrix<TargetType> a_work(a);
-    std::vector<TargetType> tau(k, 0.0);
-
-    for (size_t j = 0; j < k; ++j) {
-      auto aw_view = a_work.view(0, 0, m, n);
-
-      tau[j] = detail::householder_column(aw_view, j);
-      if (tau[j] == TargetType(0)) {
-        continue;
-      }
-
-      Vector<TargetType> v = detail::load_reflector(a_work, j);
-      auto v_view = v.view(0, v.size());
-
-      if (j + 1 < n) {
-        auto a_block = a_work.view(j, j + 1, m - j, n - (j + 1));
-
-        // w = A_block^H * v, then conjugate: the update needs the row v^H * A_block,
-        // which is w^H (identical to w^T for real types).
-        Vector<TargetType> w = kernels::gemv(kernels::OP::CONJTRANS, a_block, v_view);
-        for (size_t e = 0; e < w.size(); ++e) {
-          w[e] = conj_if_complex(w[e]);
-        }
-        auto w_view = w.view(0, w.size());
-
-        // A_block = A_block - (v_view * w_view) * tau[j];
-        kernels::ger(a_block, v_view, w_view, -tau[j]);
-      }
+    if constexpr (std::is_same_v<TargetType, T>) {
+      return detail::_qr_decomposition(a, full_q, full_r);
+    } else {
+      auto converted = a.template cast<TargetType>();
+      return detail::_qr_decomposition(converted, full_q, full_r);
     }
-
-    // Get R
-    Matrix<TargetType> r(full_r ? m : k, n);
-    for (size_t i = 0; i < r.row_count(); ++i) {
-      for (size_t j = i; j < n; ++j) {
-        r[i, j] = a_work[i, j];
-      }
-    }
-
-    // Get Q
-    auto q_full = identity_matrix<TargetType>(m);
-
-    for (size_t t = 0; t < k; ++t) {
-      const size_t j = (k - 1) - t;
-      if (tau[j] == TargetType(0)) {
-        continue;
-      }
-
-      Vector<TargetType> v = detail::load_reflector(a_work, j);
-      auto v_view = v.view(0, v.size());
-
-      auto q_block = q_full.view(j, j, m - j, m - j);
-
-      Vector<TargetType> w = kernels::gemv(kernels::OP::CONJTRANS, q_block, v_view);
-      for (size_t e = 0; e < w.size(); ++e) {
-        w[e] = conj_if_complex(w[e]);
-      }
-
-      kernels::ger(q_block, v_view, w.view(0, w.size()), -tau[j]);
-    }
-
-    // Thin or full Q
-    Matrix<TargetType> q = full_q ? std::move(q_full) : Matrix<TargetType>(m, k);
-    if (!full_q) {
-      for (size_t i = 0; i < m; ++i) {
-        for (size_t j = 0; j < k; ++j) {
-          q[i, j] = q_full[i, j];
-        }
-      }
-    }
-
-    return QRResult<TargetType>{std::move(q), std::move(r)};
   }
 }
 
